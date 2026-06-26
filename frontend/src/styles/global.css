@@ -1,0 +1,65 @@
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  font-family: 'Microsoft YaHei', 'PingFang SC', sans-serif;
+  background: #eef1f6;
+  color: #333;
+}
+
+:root {
+  --header-bg: linear-gradient(90deg, #4f3f78 0%, #6b5b95 100%);
+  --sidebar-bg: #f7f8fb;
+  --primary: #5b4b8a;
+  --primary-light: #7c6bae;
+  --page-bg: #eef1f6;
+  --border: #dcdfe6;
+  --success: #67c23a;
+}
+
+.page-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+}
+
+.page-title {
+  text-align: center;
+  font-size: 22px;
+  font-weight: 600;
+  color: #444;
+  margin: 0 0 16px;
+  letter-spacing: 1px;
+}
+
+.status-pass {
+  color: var(--success);
+  font-weight: 500;
+}
+
+.status-pending {
+  color: #e6a23c;
+  font-weight: 500;
+}
+
+.status-fail {
+  color: #f56c6c;
+  font-weight: 500;
+}
+
+.op-btn-change {
+  background: #67c23a !important;
+  border-color: #67c23a !important;
+  color: #fff !important;
+}
+
+.op-btn-change:hover {
+  background: #85ce61 !important;
+  border-color: #85ce61 !important;
+}

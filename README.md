@@ -1,39 +1,57 @@
 # 智能分析工具
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+Spring Boot 统一后端 + **两个独立前端**（竞赛 / 实习）。
 
-#### 软件架构
-软件架构说明
+## 目录
 
+```
+智能分析工具/
+├── backend/               # 统一后端（竞赛 + 实习 API 分模块）
+├── frontend/              # 竞赛前端 → :5173
+└── frontend-internship/   # 实习前端 → :5174
+```
 
-#### 安装教程
+## 启动
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+### 1. MySQL
 
-#### 使用说明
+确保 MySQL 8 已运行，修改 `backend/src/main/resources/application.yml` 中的数据库密码。
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+### 2. 后端
 
-#### 参与贡献
+```bash
+cd backend
+mvn spring-boot:run
+```
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+- 竞赛 API：`/api/competition/**`
+- 实习 API：`/api/internship/**`
 
+### 3. 竞赛前端
 
-#### 特技
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+访问 http://localhost:5173
+
+### 4. 实习前端
+
+```bash
+cd frontend-internship
+npm install
+npm run dev
+```
+
+访问 http://localhost:5174
+
+## 模块说明
+
+| 板块 | 前端 | 核心能力 |
+|------|------|----------|
+| 竞赛 | `frontend/` | 获奖录入、证书 OCR 识别、智能审核 |
+| 实习 | `frontend-internship/` | Excel 导入、多维分析、图表、导出 |
+
+两个前端互不依赖，可独立部署；后端按 `module/competition` 与 `module/internship` 分包，互不混用。

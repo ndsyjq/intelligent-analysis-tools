@@ -1,0 +1,100 @@
+DROP TABLE IF EXISTS certificate_extraction;
+DROP TABLE IF EXISTS competition_award;
+
+CREATE TABLE competition_award (
+    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
+    year                VARCHAR(8)   NOT NULL COMMENT '年度',
+    competition_name    VARCHAR(200) NOT NULL COMMENT '竞赛名称',
+    competition_level   VARCHAR(32)  NOT NULL COMMENT '竞赛级别',
+    student_id          VARCHAR(32)  NOT NULL COMMENT '学号',
+    student_name        VARCHAR(64)  NOT NULL COMMENT '姓名',
+    class_name          VARCHAR(64)  DEFAULT NULL COMMENT '班级',
+    department          VARCHAR(100) DEFAULT NULL COMMENT '系所',
+    education_level     VARCHAR(32)  DEFAULT NULL COMMENT '层次',
+    work_name           VARCHAR(200) DEFAULT NULL COMMENT '作品名称',
+    status              VARCHAR(32)  NOT NULL DEFAULT 'pending' COMMENT 'pending/passed/diff',
+    competition_leader  VARCHAR(64)  DEFAULT NULL COMMENT '竞赛负责人',
+    instructor          VARCHAR(64)  DEFAULT NULL COMMENT '指导教师',
+    is_team             TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '是否组队',
+    team_name           VARCHAR(100) DEFAULT NULL COMMENT '组队名称',
+    is_main_member      TINYINT(1)   NOT NULL DEFAULT 1 COMMENT '是否主力',
+    award_level         VARCHAR(32)  DEFAULT NULL COMMENT '获奖等级',
+    award_semester      VARCHAR(32)  DEFAULT NULL COMMENT '获奖学期',
+    award_date          DATE         DEFAULT NULL COMMENT '获奖时间',
+    reward_level        VARCHAR(32)  DEFAULT NULL COMMENT '奖励等级',
+    innovation_practice VARCHAR(16)  DEFAULT NULL COMMENT '创新实践学分',
+    remark              VARCHAR(500) DEFAULT NULL COMMENT '备注',
+    certificate_file_name VARCHAR(255) DEFAULT NULL COMMENT '证书文件名',
+    certificate_file_path VARCHAR(500) DEFAULT NULL COMMENT '证书存储路径',
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_year (year),
+    INDEX idx_student (student_id, student_name),
+    INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='竞赛获奖记录';
+
+CREATE TABLE certificate_extraction (
+    id                  BIGINT AUTO_INCREMENT PRIMARY KEY,
+    award_id            BIGINT       NOT NULL COMMENT '关联获奖记录',
+    participant_name    VARCHAR(64)  DEFAULT NULL,
+    student_id          VARCHAR(32)  DEFAULT NULL,
+    competition_name    VARCHAR(200) DEFAULT NULL,
+    competition_level   VARCHAR(32)  DEFAULT NULL,
+    work_name           VARCHAR(200) DEFAULT NULL,
+    award_level         VARCHAR(32)  DEFAULT NULL,
+    award_year          VARCHAR(8)   DEFAULT NULL,
+    award_date          VARCHAR(32)  DEFAULT NULL,
+    supervisor          VARCHAR(64)  DEFAULT NULL,
+    ocr_full_text       MEDIUMTEXT   DEFAULT NULL COMMENT 'OCR全文',
+    ocr_confidence      DECIMAL(5,4) DEFAULT NULL,
+    ocr_provider        VARCHAR(64)  DEFAULT NULL,
+    ocr_time_ms         BIGINT       DEFAULT NULL,
+    vision_used         TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '是否使用大模型补强',
+    extracted_json      JSON         DEFAULT NULL COMMENT '结构化抽取结果',
+    compare_json        JSON         DEFAULT NULL COMMENT '比对结果',
+    created_at          DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uk_award (award_id),
+    CONSTRAINT fk_extraction_award FOREIGN KEY (award_id) REFERENCES competition_award(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='证书识别与比对结果';
+
+-- 实习表：请勿 DROP，避免清空已导入数据
+CREATE TABLE IF NOT EXISTS internship_record (
+    id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+    semester          VARCHAR(32)   NOT NULL COMMENT '学期',
+    student_id        VARCHAR(32)   NOT NULL COMMENT '学号',
+    student_name      VARCHAR(64)   NOT NULL COMMENT '姓名',
+    major             VARCHAR(100)  DEFAULT NULL COMMENT '专业',
+    grade             VARCHAR(16)   DEFAULT NULL COMMENT '年级',
+    class_name        VARCHAR(64)   DEFAULT NULL COMMENT '班级',
+    internship_type   VARCHAR(64)   DEFAULT NULL COMMENT '实习类型',
+    company_name      VARCHAR(200)  DEFAULT NULL COMMENT '实习单位',
+    position          VARCHAR(100)  DEFAULT NULL COMMENT '岗位',
+    start_date        DATE          NOT NULL COMMENT '开始日期',
+    end_date          DATE          NOT NULL COMMENT '结束日期',
+    duration_days     INT           NOT NULL COMMENT '实习天数',
+    instructor        VARCHAR(64)   DEFAULT NULL COMMENT '指导教师',
+    remark            VARCHAR(500)  DEFAULT NULL COMMENT '备注',
+    source_file       VARCHAR(255)  DEFAULT NULL COMMENT '来源文件名',
+    import_batch_id   VARCHAR(64)   DEFAULT NULL COMMENT '导入批次',
+    created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_semester (semester),
+    INDEX idx_major (major),
+    INDEX idx_grade (grade),
+    INDEX idx_type (internship_type),
+    INDEX idx_student (student_id, student_name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实习记录';
+
+CREATE TABLE IF NOT EXISTS internship_import_error (
+    id                BIGINT AUTO_INCREMENT PRIMARY KEY,
+    import_batch_id   VARCHAR(64)   NOT NULL COMMENT '导入批次',
+    source_file       VARCHAR(255)  DEFAULT NULL COMMENT '来源文件名',
+    row_num           INT           NOT NULL COMMENT 'Excel行号',
+    student_id        VARCHAR(32)   DEFAULT NULL COMMENT '学号',
+    student_name      VARCHAR(64)   DEFAULT NULL COMMENT '姓名',
+    error_message     VARCHAR(500)  NOT NULL COMMENT '失败原因',
+    created_at        DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_batch (import_batch_id),
+    INDEX idx_student (student_id),
+    INDEX idx_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='实习导入失败记录';

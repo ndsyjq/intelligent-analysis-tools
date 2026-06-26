@@ -33,7 +33,7 @@ export function getUploadResultMeta(result) {
     description: `已将 ${totalFiles} 张证书成功关联到对应竞赛记录，可在列表中预览或发起智能识别。`,
     hint: matchedCount < totalFiles
       ? '部分文件对应多条记录，均已更新。'
-      : '如还有更多证书，请继续选择下一批（每次最多 5 张）。'
+      : '如还有更多证书，请继续选择下一批（每次最多 20 张）。'
   }
 }
 

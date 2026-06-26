@@ -67,11 +67,11 @@ public class LlmClient {
     private CertificateExtractResult callChatExtract(String ocrText, CertificateExtractResult fallback) {
         try {
             String prompt = CertificateExtractionPrompt.STRUCTURE_PROMPT + ocrText;
-            Map<String, Object> body = Map.of(
-                    "model", properties.getModel(),
-                    "messages", List.of(Map.of("role", "user", "content", prompt)),
-                    "temperature", 0.0
-            );
+            String model = resolveModel();
+            Map<String, Object> body = KimiChatRequestBuilder.build(
+                    model,
+                    List.of(Map.of("role", "user", "content", prompt)),
+                    properties.isThinkingEnabled());
 
             WebClient client = webClientBuilder.baseUrl(normalizeBaseUrl(properties.getBaseUrl())).build();
             String response = client.post()
@@ -206,6 +206,16 @@ public class LlmClient {
 
     private String firstNonBlank(String a, String b) {
         return a != null && !a.isBlank() ? a : b;
+    }
+
+    private String resolveModel() {
+        if (properties.getModel() != null && !properties.getModel().isBlank()) {
+            return properties.getModel();
+        }
+        if (properties.getVisionModel() != null && !properties.getVisionModel().isBlank()) {
+            return properties.getVisionModel();
+        }
+        return "kimi-k2.6";
     }
 
     private String normalizeBaseUrl(String baseUrl) {

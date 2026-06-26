@@ -1,8 +1,6 @@
 spring:
   application:
     name: ai-analysis
-  config:
-    import: optional:classpath:application-local.yml
   datasource:
     url: jdbc:mysql://localhost:3306/ai_analysis?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false&createDatabaseIfNotExist=true
     username: root
@@ -46,13 +44,14 @@ ocr:
   # 未配置真实服务时使用 mock（便于本地演示）
   mock-when-unavailable: true
 
-# 大模型 API（默认 Kimi / Moonshot，OpenAI 兼容协议）
+# 大模型 API（默认 Kimi K2.6，OpenAI 兼容协议；K2 系列需 thinking-enabled=false + temperature=0.6）
 llm:
   enabled: true
   base-url: ${LLM_BASE_URL:https://api.moonshot.cn/v1}
-  api-key: ${LLM_API_KEY:}
-  model: ${LLM_MODEL:moonshot-v1-32k}
-  vision-model: ${LLM_VISION_MODEL:moonshot-v1-32k-vision-preview}
+  api-key: ${LLM_API_KEY:sk-SoMgSovyPsDXAm2loh3TQmuc9XWfhw1aflzLobItP1Kenp2u}
+  model: ${LLM_MODEL:kimi-k2.6}
+  vision-model: ${LLM_VISION_MODEL:kimi-k2.6}
+  thinking-enabled: false
   timeout-seconds: 180
   max-retries: 5
   retry-initial-delay-ms: 5000

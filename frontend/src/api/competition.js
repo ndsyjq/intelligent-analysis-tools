@@ -40,7 +40,7 @@ export async function fetchCertificateBlob(id) {
   return blob
 }
 
-export const MAX_BATCH_CERT_FILES = 5
+export const MAX_BATCH_CERT_FILES = 20
 
 export function batchUploadCertificates(files) {
   if (files.length > MAX_BATCH_CERT_FILES) {

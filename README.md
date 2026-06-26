@@ -202,7 +202,7 @@ spring:
 
 未配置 API Key 时，OCR 可回退到 **mock 模式**（`ocr.mock-when-unavailable: true`），竞赛识别流程仍可本地演示。
 
-**方式一：环境变量（推荐）**
+**环境变量（可选，覆盖 `application.yml` 默认值）**
 
 ```powershell
 # Windows PowerShell
@@ -211,16 +211,7 @@ $env:LLM_BASE_URL="https://api.moonshot.cn/v1"
 $env:OCR_BASE_URL="http://localhost:8001"
 ```
 
-**方式二：本地配置文件**
-
-复制并编辑 `backend/src/main/resources/application-local.yml`（已在 `.gitignore` 中，不会提交）：
-
-```yaml
-llm:
-  api-key: sk-xxx
-ocr:
-  base-url: http://localhost:8001
-```
+也可直接修改 `backend/src/main/resources/application.yml` 中 `llm.api-key`、`ocr.base-url` 等字段。
 
 ### 竞赛识别流水线
 
@@ -256,6 +247,6 @@ cd frontend-internship && npm run build
 
 ## 注意事项
 
-- `application-local.yml`、`.env` 等含密钥的文件请勿提交至 Git
+- `application.yml` 中含 API Key 等敏感信息，推送远程前请确认是否需要替换为占位符
 - `backend/uploads/` 为证书上传目录，已在 `.gitignore` 中忽略
 - Word 报告依赖 `backend/src/main/resources/templates/internship-quality-report-template.docx`，修改模板时需同步更新 `InternshipWordReportService` 中的占位符键

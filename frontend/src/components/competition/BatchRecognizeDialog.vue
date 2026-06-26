@@ -21,9 +21,19 @@
 
     <el-form label-width="120px" class="option-form">
       <el-form-item v-if="!scopedMode" label="年度筛选">
-        <el-select v-model="options.year" clearable placeholder="全部年度" style="width: 180px" :disabled="running">
+        <el-select
+          v-model="options.year"
+          clearable
+          placeholder="全部年度"
+          style="width: 180px"
+          :disabled="running"
+          @change="loadCandidates"
+        >
           <el-option v-for="y in yearOptions" :key="y" :label="y" :value="y" />
         </el-select>
+        <span v-if="!options.year && candidateIds.length > RECOGNIZE_WARN_THRESHOLD" class="year-hint">
+          建议先选年度，避免一次扫描过多记录
+        </span>
       </el-form-item>
       <el-form-item v-if="scopedMode" label="识别范围">
         <span class="candidate-text scoped-hint">本批上传关联的记录（{{ candidateIds.length }} 条）</span>
@@ -37,6 +47,7 @@
         <span v-if="loadingCandidates" class="candidate-text">正在统计…</span>
         <span v-else class="candidate-text">
           <strong>{{ candidateIds.length }}</strong> 条记录待识别
+          <span v-if="candidateIds.length && estimatedHint" class="estimate-hint">（{{ estimatedHint }}）</span>
         </span>
         <el-button
           v-if="!running"
@@ -49,6 +60,18 @@
         </el-button>
       </el-form-item>
     </el-form>
+
+    <el-alert
+      v-if="showLargeBatchWarning"
+      type="warning"
+      :closable="false"
+      show-icon
+      class="scale-alert"
+    >
+      <template #title>
+        当前待处理 {{ candidateIds.length }} 条，全库扫描耗时较长。建议按「年度筛选」缩小范围，或改用「批量上传 → 本批关联后识别」。
+      </template>
+    </el-alert>
 
     <div v-if="running || finished" class="progress-section">
       <div class="progress-head">
@@ -126,13 +149,18 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { VideoPause } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchAwardDetail, fetchRecognizeCandidates, recognizeCertificate } from '@/api/competition'
 import { getRecognizeResultMeta, notifyRecognizeResult } from '@/utils/batchFeedback'
 import { yearOptions } from '@/mock/competition'
 
+/** 与后端 llm.request-interval-ms 大致对齐，用于耗时估算 */
 const RECOGNIZE_INTERVAL_MS = 15000
 const MAX_RETRIES_ON_RATE_LIMIT = 3
+/** 超过此数量提示缩小范围（不设硬上限） */
+const RECOGNIZE_WARN_THRESHOLD = 20
+/** 超过此数量开始识别前需二次确认 */
+const RECOGNIZE_CONFIRM_THRESHOLD = 50
 
 let batchAbortController = null
 let batchRunId = 0
@@ -226,6 +254,24 @@ const progress = reactive({
 const summary = ref(null)
 
 const recognizeMeta = computed(() => getRecognizeResultMeta(summary.value))
+
+const showLargeBatchWarning = computed(() =>
+  !scopedMode.value
+  && !loadingCandidates.value
+  && candidateIds.value.length > RECOGNIZE_WARN_THRESHOLD
+)
+
+const estimatedHint = computed(() => {
+  const count = candidateIds.value.length
+  if (!count) return ''
+  const minMinutes = Math.max(1, Math.ceil((count * RECOGNIZE_INTERVAL_MS) / 60000))
+  const parts = [`约 ${minMinutes} 分钟起`]
+  parts.push('每张唯一证书约 1 次 Kimi 调用')
+  if (count > 1) {
+    parts.push('共用证书会自动复用')
+  }
+  return parts.join('，')
+})
 
 const progressPercent = computed(() => {
   if (!progress.total) return 0
@@ -350,6 +396,19 @@ async function startBatchRecognize() {
   if (!candidateIds.value.length) {
     ElMessage.warning('没有可识别的记录，请先批量上传证书')
     return
+  }
+
+  if (!scopedMode.value && candidateIds.value.length >= RECOGNIZE_CONFIRM_THRESHOLD) {
+    const minutes = Math.ceil((candidateIds.value.length * RECOGNIZE_INTERVAL_MS) / 60000)
+    try {
+      await ElMessageBox.confirm(
+        `即将识别 ${candidateIds.value.length} 条记录，预计至少 ${minutes} 分钟（受 Kimi 限流影响可能更长）。\n\n建议：先按年度筛选缩小范围，或分批上传后使用「本批关联后识别」。\n\n确定继续全量识别吗？`,
+        '批量识别规模较大',
+        { type: 'warning', confirmButtonText: '继续识别', cancelButtonText: '取消' }
+      )
+    } catch {
+      return
+    }
   }
 
   batchRunId++
@@ -496,6 +555,23 @@ function handleClosed() {
   font-size: 14px;
   color: #374151;
   margin-right: 8px;
+}
+
+.year-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #e6a23c;
+}
+
+.estimate-hint {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: normal;
+}
+
+.scale-alert {
+  margin-bottom: 12px;
 }
 
 .progress-section {

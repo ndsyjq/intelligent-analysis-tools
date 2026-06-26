@@ -274,11 +274,8 @@ public class KimiVisionClient {
 
     private String doChatCompletion(String model, List<Map<String, Object>> messages) {
         throttleBeforeRequest();
-        Map<String, Object> body = Map.of(
-                "model", model,
-                "messages", messages,
-                "temperature", 0.0
-        );
+        Map<String, Object> body = KimiChatRequestBuilder.build(
+                model, messages, properties.isThinkingEnabled());
 
         String response;
         try {
@@ -405,13 +402,20 @@ public class KimiVisionClient {
         if (properties.getVisionModel() != null && !properties.getVisionModel().isBlank()) {
             return properties.getVisionModel();
         }
+        if (properties.getModel() != null && !properties.getModel().isBlank()) {
+            return properties.getModel();
+        }
         return null;
     }
 
     private String textModel() {
-        return properties.getModel() != null && !properties.getModel().isBlank()
-                ? properties.getModel()
-                : "moonshot-v1-32k";
+        if (properties.getModel() != null && !properties.getModel().isBlank()) {
+            return properties.getModel();
+        }
+        if (properties.getVisionModel() != null && !properties.getVisionModel().isBlank()) {
+            return properties.getVisionModel();
+        }
+        return "kimi-k2.6";
     }
 
     private String normalizeBaseUrl(String baseUrl) {

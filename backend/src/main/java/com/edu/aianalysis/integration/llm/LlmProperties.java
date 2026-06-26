@@ -22,4 +22,6 @@ public class LlmProperties {
     private int retryInitialDelayMs = 3000;
     /** 两次 Kimi 请求之间的最小间隔（毫秒），降低 429 */
     private int requestIntervalMs = 10000;
+    /** K2 系列是否启用 thinking 模式（证书抽取建议 false，更快且 temperature=0.6） */
+    private boolean thinkingEnabled = false;
 }

@@ -134,8 +134,8 @@ public class CompetitionService {
         if (files == null || files.length == 0) {
             throw new BusinessException("请选择证书文件");
         }
-        if (files.length > 5) {
-            throw new BusinessException("每次最多上传 5 张证书，请分批上传");
+        if (files.length > 20) {
+            throw new BusinessException("每次最多上传 20 张证书，请分批上传");
         }
         int totalFiles = 0;
         int matchedCount = 0;

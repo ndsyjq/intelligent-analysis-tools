@@ -3,8 +3,8 @@ package com.edu.aianalysis.module.competition.service;
 import com.edu.aianalysis.common.BusinessException;
 import com.edu.aianalysis.config.AppProperties;
 import com.edu.aianalysis.integration.llm.CertificateExtractResult;
-import com.edu.aianalysis.integration.llm.KimiVisionClient;
 import com.edu.aianalysis.integration.llm.LlmClient;
+import com.edu.aianalysis.integration.ocr.CertificateInfoDto;
 import com.edu.aianalysis.integration.ocr.OcrClient;
 import com.edu.aianalysis.integration.ocr.OcrResult;
 import com.edu.aianalysis.module.competition.dto.VerifyResponse;
@@ -36,7 +36,6 @@ public class CertificateRecognitionService {
 
     private final OcrClient ocrClient;
     private final LlmClient llmClient;
-    private final KimiVisionClient kimiVisionClient;
     private final CertificateCompareService compareService;
     private final CertificateExtractionMapper extractionMapper;
     private final CompetitionAwardMapper awardMapper;
@@ -57,27 +56,10 @@ public class CertificateRecognitionService {
             throw new BusinessException("请先上传证明材料");
         }
 
-        CertificateExtractResult extracted;
-        OcrResult ocrResult;
-
-        if (kimiVisionClient.isAvailable()) {
-            try {
-                extracted = kimiVisionClient.extractFromFile(certificateFile, fileName);
-                ocrResult = buildOcrResult(extracted);
-            } catch (Exception ex) {
-                log.warn("Kimi 视觉识别失败: {}", ex.getMessage());
-                if (isRateLimitMessage(ex.getMessage())) {
-                    throw new BusinessException("Kimi 服务繁忙或请求过于频繁，请等待 1~2 分钟后再试，或减少批量识别数量");
-                }
-                OcrExtractBundle bundle = recognizeWithOcrBundle(certificateFile);
-                extracted = bundle.extracted();
-                ocrResult = bundle.ocrResult();
-            }
-        } else {
-            OcrExtractBundle bundle = recognizeWithOcrBundle(certificateFile);
-            extracted = bundle.extracted();
-            ocrResult = bundle.ocrResult();
-        }
+        // 直接走 FastAPI OCR 一站式识别 + 结构化抽取
+        OcrExtractBundle bundle = recognizeWithOcrBundle(certificateFile);
+        CertificateExtractResult extracted = bundle.extracted();
+        OcrResult ocrResult = bundle.ocrResult();
 
         if (isEmptyExtraction(extracted)) {
             throw new BusinessException("证书信息提取不完整，请确认图片清晰或重新上传");
@@ -176,25 +158,54 @@ public class CertificateRecognitionService {
 
     private OcrExtractBundle recognizeWithOcrBundle(File certificateFile) {
         OcrResult ocrResult = ocrClient.recognize(certificateFile, "");
-        if (ocrResult.isMock() || ocrResult.getFullText() == null || ocrResult.getFullText().isBlank()) {
-            throw new BusinessException("OCR 服务不可用，请配置 Kimi API 或 OCR 服务");
+
+        // 检查 OCR 是否成功
+        if (!ocrResult.isSuccess()) {
+            String errMsg = ocrResult.getErrorMessage() != null
+                    ? ocrResult.getErrorMessage() : "未知错误";
+            throw new BusinessException("OCR 服务不可用: " + errMsg);
         }
-        CertificateExtractResult extracted = llmClient.extractFromOcrText(ocrResult.getFullText());
+
+        CertificateExtractResult extracted;
+
+        // 如果 FastAPI OCR 已返回结构化信息，直接映射（省去 LLM 二次抽取）
+        CertificateInfoDto info = ocrResult.getStructuredInfo();
+        if (info != null && info.hasAnyKeyField()) {
+            log.info("使用 FastAPI OCR 结构化信息，跳过本地 LLM 抽取");
+            extracted = mapToExtractResult(info, ocrResult);
+        } else if (ocrResult.getFullText() != null && !ocrResult.getFullText().isBlank()) {
+            // 回落：OCR 文本 → LLM 抽取
+            log.info("FastAPI OCR 未返回结构化信息，回落 LLM 文本抽取");
+            extracted = llmClient.extractFromOcrText(ocrResult.getFullText());
+        } else {
+            throw new BusinessException("OCR 识别结果为空，请确认图片清晰或重新上传");
+        }
+
         extracted.setRawText(ocrResult.getFullText());
         return new OcrExtractBundle(ocrResult, extracted);
     }
 
-    private OcrResult buildOcrResult(CertificateExtractResult extracted) {
-        String fullText = extracted.getRawText() != null && !extracted.getRawText().isBlank()
-                ? extracted.getRawText()
-                : buildVisionOcrText(extracted);
-        return OcrResult.builder()
-                .fullText(fullText)
-                .lines(List.of())
-                .confidence(extracted.getConfidence())
-                .provider(extracted.getSource())
-                .processTimeMs(extracted.getProcessTimeMs())
-                .mock(false)
+    /**
+     * 将 FastAPI CertificateInfoDto 映射为 CertificateExtractResult
+     */
+    private CertificateExtractResult mapToExtractResult(CertificateInfoDto info, OcrResult ocrResult) {
+        return CertificateExtractResult.builder()
+                .participantName(info.getStudentName())
+                .studentId(null) // FastAPI OCR 不提取学号
+                .competitionName(info.getCompetitionName())
+                .competitionLevel(info.getCompetitionLevel())
+                .workName(info.getAwardWork())
+                .awardLevel(info.getAwardLevel())
+                .awardYear(info.getCompetitionYear())
+                .awardDate(info.getAwardDate())
+                .supervisor(info.getTeachersAsString())
+                .teamName(info.getTeamName())
+                .competitionGroup(info.getCompetitionGroup())
+                .rawText(ocrResult.getFullText())
+                .confidence(ocrResult.getConfidence())
+                .processTimeMs(ocrResult.getProcessTimeMs())
+                .visionUsed(false)
+                .source(ocrResult.getProvider())
                 .build();
     }
 
@@ -211,31 +222,6 @@ public class CertificateRecognitionService {
 
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    private boolean isRateLimitMessage(String message) {
-        if (message == null) {
-            return false;
-        }
-        return message.contains("429") || message.toLowerCase().contains("too many requests")
-                || message.contains("请求过于频繁") || message.toLowerCase().contains("overloaded");
-    }
-
-    private String buildVisionOcrText(CertificateExtractResult extracted) {
-        return String.join("\n",
-                nullToEmpty(extracted.getCompetitionName()),
-                nullToEmpty(extracted.getParticipantName()),
-                nullToEmpty(extracted.getStudentId()),
-                nullToEmpty(extracted.getAwardLevel()),
-                nullToEmpty(extracted.getWorkName()),
-                nullToEmpty(extracted.getCompetitionGroup()),
-                nullToEmpty(extracted.getTeamName()),
-                nullToEmpty(extracted.getSupervisor()),
-                nullToEmpty(extracted.getAwardDate()));
-    }
-
-    private String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 
     private record OcrExtractBundle(OcrResult ocrResult, CertificateExtractResult extracted) {

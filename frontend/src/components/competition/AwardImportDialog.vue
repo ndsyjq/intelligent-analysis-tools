@@ -63,7 +63,13 @@
           >
             <el-button type="success" plain>选择证书文件</el-button>
           </el-upload>
-          <span class="file-name">{{ certFileSummary }}</span>
+          <div v-if="certFiles.length" class="cert-file-list">
+            <div v-for="(f, idx) in certFiles" :key="idx" class="cert-file-item">
+              <span class="file-icon">📄</span>
+              <span class="file-name" :title="f.name">{{ f.name }}</span>
+            </div>
+          </div>
+          <span v-else class="file-name">未选择证书文件</span>
           <el-button
             type="primary"
             :loading="uploadingCerts"
@@ -84,14 +90,21 @@
             <p v-if="certResultMeta?.hint" class="cert-result-hint">{{ certResultMeta?.hint }}</p>
           </el-alert>
           <el-table
-            v-if="certUploadResult.unmatchedFiles?.length"
-            :data="certUnmatchedRows"
+            v-if="certUploadResult"
+            :data="certFileStatusRows"
             border
             size="small"
-            max-height="160"
-            class="cert-unmatched-table"
+            max-height="200"
+            class="cert-file-status-table"
           >
-            <el-table-column prop="name" label="未匹配文件名" min-width="180" show-overflow-tooltip />
+            <el-table-column prop="name" label="文件名" min-width="220" show-overflow-tooltip />
+            <el-table-column prop="status" label="状态" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.matched ? 'success' : 'danger'" size="small" effect="plain">
+                  {{ row.matched ? '已关联' : '未匹配' }}
+                </el-tag>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
       </div>
@@ -155,16 +168,23 @@ const certFiles = ref([])
 const certUploadResult = ref(null)
 const importResult = ref(null)
 
-const certFileSummary = computed(() => {
-  if (!certFiles.value.length) return '未选择证书文件'
-  return `已选 ${certFiles.value.length} / ${MAX_BATCH_CERT_FILES} 张`
-})
-
 const certResultMeta = computed(() => getUploadResultMeta(certUploadResult.value))
 
-const certUnmatchedRows = computed(() =>
-  (certUploadResult.value?.unmatchedFiles || []).map((name) => ({ name }))
+const certUnmatchedSet = computed(() =>
+  new Set(certUploadResult.value?.unmatchedFiles || [])
 )
+
+const certFileStatusRows = computed(() => {
+  const result = certUploadResult.value
+  if (!result) return []
+  const allFiles = (result._uploadedNames && result._uploadedNames.length)
+    ? result._uploadedNames
+    : [...certUnmatchedSet.value]
+  return allFiles.map((name) => ({
+    name,
+    matched: !certUnmatchedSet.value.has(name)
+  }))
+})
 
 const resultTitle = computed(() => {
   if (!importResult.value) return ''
@@ -207,7 +227,9 @@ async function handleBatchUploadCerts() {
   }
   uploadingCerts.value = true
   try {
+    const fileNames = certFiles.value.map((f) => f.name)
     certUploadResult.value = await batchUploadCertificates(certFiles.value)
+    certUploadResult.value._uploadedNames = fileNames
     notifyUploadResult(certUploadResult.value)
     if (certUploadResult.value.matchedCount > 0) {
       emit('imported')
@@ -316,6 +338,29 @@ function handleClosed() {
   margin: 0;
   font-size: 12px;
   color: #64748b;
+}
+
+.cert-file-list {
+  max-height: 120px;
+  overflow-y: auto;
+  margin: 4px 0;
+  padding: 4px 8px;
+  background: #f9fafb;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.cert-file-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #4b5563;
+  padding: 1px 0;
+}
+
+.cert-file-status-table {
+  margin-top: 8px;
 }
 
 .cert-unmatched-table {

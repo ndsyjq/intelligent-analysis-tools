@@ -34,15 +34,28 @@ app:
   certificate-assets-dir: ./uploads/certificate-assets
   cors-origins: http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174
 
-# OCR API（对接 PaddleOCR 微服务或云 OCR，OpenAI 兼容或自定义 REST）
+# OCR API（对接 FastAPI OCR 证书识别服务）
 ocr:
   enabled: true
-  base-url: ${OCR_BASE_URL:http://localhost:8001}
-  path: /ocr/recognize
+  base-url: ${OCR_BASE_URL:http://localhost:8000}
+  path: /api/ocr/recognize
   api-key: ${OCR_API_KEY:}
-  timeout-seconds: 30
-  # 未配置真实服务时使用 mock（便于本地演示）
-  mock-when-unavailable: true
+  timeout-seconds: 120
+  # FastAPI 服务自身处理降级，Java 端不再使用 mock
+  mock-when-unavailable: false
+  # 预处理参数（传递给 FastAPI OCR 服务）
+  denoise: true
+  correct-skew: true
+  remove-shadow: true
+  remove-stamp: true
+  remove-watermark: false
+  enhance: true
+  binarize: false
+  enable-layout: true
+  enable-extract: true
+  enable-rules: true
+  cloud-first: false
+  cloud-only: true   # 默认纯云端视觉模型提取，跳过 PaddleOCR
 
 # 大模型 API（默认 Kimi K2.6，OpenAI 兼容协议；K2 系列需 thinking-enabled=false + temperature=0.6）
 llm:

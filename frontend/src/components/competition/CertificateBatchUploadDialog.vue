@@ -31,8 +31,16 @@
     </div>
 
     <div v-if="selectedFiles.length" class="file-summary">
-      已选择 <strong>{{ selectedFiles.length }}</strong> / {{ MAX_BATCH_CERT_FILES }} 张
-      <el-button type="primary" link @click="clearFiles">清空</el-button>
+      <div class="file-summary-head">
+        已选择 <strong>{{ selectedFiles.length }}</strong> / {{ MAX_BATCH_CERT_FILES }} 张
+        <el-button type="primary" link @click="clearFiles">清空</el-button>
+      </div>
+      <div class="file-list">
+        <div v-for="(f, idx) in selectedFiles" :key="idx" class="file-item">
+          <span class="file-icon">📄</span>
+          <span class="file-name" :title="f.name">{{ f.name }}</span>
+        </div>
+      </div>
     </div>
 
     <el-checkbox v-model="autoRecognize" class="auto-recognize">
@@ -71,17 +79,24 @@
       />
 
       <el-table
-        v-if="uploadResult.unmatchedFiles?.length"
-        :data="unmatchedRows"
+        v-if="uploadResult"
+        :data="fileStatusRows"
         border
         size="small"
-        max-height="200"
-        class="unmatched-table"
+        max-height="260"
+        class="file-status-table"
       >
-        <el-table-column prop="name" label="未匹配的文件名" min-width="220" show-overflow-tooltip />
-        <el-table-column label="处理建议" min-width="200">
-          <template #default>
-            <span class="unmatched-hint">请改为与 Excel「证书文件名」完全一致后重新上传</span>
+        <el-table-column prop="name" label="文件名" min-width="260" show-overflow-tooltip />
+        <el-table-column prop="status" label="状态" width="100" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.matched ? 'success' : 'danger'" size="small" effect="plain">
+              {{ row.matched ? '已关联' : '未匹配' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column v-if="hasUnmatched" label="处理建议" min-width="180">
+          <template #default="{ row }">
+            <span v-if="!row.matched" class="unmatched-hint">请改为与 Excel「证书文件名」完全一致后重新上传</span>
           </template>
         </el-table-column>
       </el-table>
@@ -123,6 +138,25 @@ const selectedFiles = ref([])
 const uploading = ref(false)
 const uploadResult = ref(null)
 const autoRecognize = ref(false)
+
+const unmatchedSet = computed(() =>
+  new Set(uploadResult.value?.unmatchedFiles || [])
+)
+
+const hasUnmatched = computed(() => unmatchedSet.value.size > 0)
+
+const fileStatusRows = computed(() => {
+  const result = uploadResult.value
+  if (!result) return []
+  // 从上传时的文件名列表获取全部文件
+  const allFiles = (result._uploadedNames && result._uploadedNames.length)
+    ? result._uploadedNames
+    : [...unmatchedSet.value]
+  return allFiles.map((name) => ({
+    name,
+    matched: !unmatchedSet.value.has(name)
+  }))
+})
 
 const unmatchedRows = computed(() =>
   (uploadResult.value?.unmatchedFiles || []).map((name) => ({ name }))
@@ -172,7 +206,9 @@ async function handleUpload() {
   }
   uploading.value = true
   try {
+    const fileNames = selectedFiles.value.map((f) => f.name)
     uploadResult.value = await batchUploadCertificates(selectedFiles.value)
+    uploadResult.value._uploadedNames = fileNames
     notifyUploadResult(uploadResult.value)
     if (uploadResult.value.matchedCount > 0) {
       emit('uploaded')
@@ -226,12 +262,45 @@ function handleClosed() {
 }
 
 .file-summary {
+  margin-bottom: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f9fafb;
+}
+
+.file-summary-head {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
   color: #606266;
-  margin-bottom: 12px;
+  margin-bottom: 6px;
+}
+
+.file-list {
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.file-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .auto-recognize {
@@ -268,6 +337,10 @@ function handleClosed() {
   display: flex;
   justify-content: center;
   margin-top: 12px;
+}
+
+.file-status-table {
+  margin-top: 8px;
 }
 
 .unmatched-table {

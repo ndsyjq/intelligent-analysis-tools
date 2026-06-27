@@ -311,10 +311,11 @@ public class CertificateCompareService {
         }
         String text = value.trim()
                 .replace("年", "-")
-                .replace("月", "-")
+                .replace("月", "")
                 .replace("日", "")
                 .replace('/', '-')
-                .replace('.', '-');
+                .replace('.', '-')
+                .replaceAll("-+$", "");  // 去除尾部多余的 "-"
         List<DateTimeFormatter> formatters = List.of(
                 DateTimeFormatter.ISO_LOCAL_DATE,
                 DateTimeFormatter.ofPattern("yyyy-M-d"),

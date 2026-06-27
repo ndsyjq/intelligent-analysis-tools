@@ -90,6 +90,23 @@ public class CompetitionController {
         return ApiResponse.ok(competitionService.listRecognizeCandidates(request));
     }
 
+    /**
+     * 批量并发识别 — 多线程并行调用 FastAPI OCR，默认 5 线程
+     */
+    @PostMapping("/awards/recognize/batch")
+    public ApiResponse<BatchRecognizeResponse> batchRecognize(
+            @RequestBody BatchRecognizeRequest request,
+            @RequestParam(defaultValue = "5") int threads) {
+        var candidates = competitionService.listRecognizeCandidates(
+                request != null ? request : new BatchRecognizeRequest());
+        if (candidates.getAwardIds().isEmpty()) {
+            BatchRecognizeResponse empty = BatchRecognizeResponse.builder()
+                    .total(0).successCount(0).failCount(0).build();
+            return ApiResponse.ok(empty);
+        }
+        return ApiResponse.ok(competitionService.batchRecognize(candidates.getAwardIds(), threads));
+    }
+
     @PostMapping(value = "/awards/{id}/recognize", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<VerifyResponse> recognize(@PathVariable Long id,
                                                  @RequestPart(value = "file", required = false) MultipartFile file)

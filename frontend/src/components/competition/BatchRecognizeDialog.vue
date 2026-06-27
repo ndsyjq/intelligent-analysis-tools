@@ -14,8 +14,7 @@
       <template #title>
         <span v-if="scopedMode">仅识别本次上传关联的 {{ candidateIds.length }} 条记录，不会扫描全库。</span>
         <span v-else>手动批量识别会扫描符合条件的全部记录，数据量大时建议分批或按年度筛选。</span>
-        每张唯一证书约 1 次 Kimi 调用；同一证书多人共用时会自动复用识别结果。
-        识别过程中可随时点击「终止并关闭」停止后续调用。
+        后端 {{ DEFAULT_THREADS }} 线程并发调用 FastAPI OCR，一次请求批量完成。
       </template>
     </el-alert>
 
@@ -76,19 +75,27 @@
     <div v-if="running || finished" class="progress-section">
       <div class="progress-head">
         <span>{{ progressLabel }}</span>
-        <span>{{ progress.current }} / {{ progress.total }}</span>
+        <span v-if="running">后端并发处理中…</span>
+        <span v-else>{{ progress.current }} / {{ progress.total }}</span>
       </div>
       <el-progress
+        v-if="running"
+        :percentage="50"
+        :indeterminate="true"
+        :stroke-width="10"
+        :show-text="false"
+        color="#5b4b8a"
+      />
+      <el-progress
+        v-else
         :percentage="progressPercent"
         :status="progressStatus"
         :stroke-width="10"
-        striped
-        :striped-flow="running"
       />
-      <div v-if="running" class="progress-current">正在处理 ID {{ progress.currentId }}…</div>
+      <div v-if="running" class="progress-current">后端 {{ DEFAULT_THREADS }} 线程并发调用 FastAPI OCR…</div>
       <div v-if="running" class="stop-action">
         <el-button type="danger" size="large" :icon="VideoPause" @click="forceStopAndClose">
-          终止并关闭（停止后续 Kimi 调用）
+          终止并关闭
         </el-button>
       </div>
     </div>
@@ -150,75 +157,21 @@
 import { computed, reactive, ref } from 'vue'
 import { VideoPause } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { fetchAwardDetail, fetchRecognizeCandidates, recognizeCertificate } from '@/api/competition'
+import { fetchAwardDetail, fetchRecognizeCandidates, batchRecognize } from '@/api/competition'
 import { getRecognizeResultMeta, notifyRecognizeResult } from '@/utils/batchFeedback'
 import { yearOptions } from '@/mock/competition'
 
-/** 与后端 llm.request-interval-ms 大致对齐，用于耗时估算 */
-const RECOGNIZE_INTERVAL_MS = 15000
-const MAX_RETRIES_ON_RATE_LIMIT = 3
 /** 超过此数量提示缩小范围（不设硬上限） */
 const RECOGNIZE_WARN_THRESHOLD = 20
 /** 超过此数量开始识别前需二次确认 */
 const RECOGNIZE_CONFIRM_THRESHOLD = 50
+/** 后端默认并发线程数 */
+const DEFAULT_THREADS = 5
 
 let batchAbortController = null
-let batchRunId = 0
-
-function createAbortError() {
-  const error = new Error('批量识别已终止')
-  error.name = 'AbortError'
-  return error
-}
 
 function isAbortError(err) {
-  return err?.name === 'AbortError'
-    || err?.name === 'CanceledError'
-    || err?.code === 'ERR_CANCELED'
-}
-
-function cancellableSleep(ms, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(createAbortError())
-      return
-    }
-    const timer = setTimeout(resolve, ms)
-    const onAbort = () => {
-      clearTimeout(timer)
-      reject(createAbortError())
-    }
-    signal?.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
-function isRateLimitError(err) {
-  const msg = err?.message || ''
-  return msg.includes('429') || msg.includes('过于频繁') || msg.includes('繁忙')
-    || msg.toLowerCase().includes('too many requests') || msg.toLowerCase().includes('overloaded')
-}
-
-async function recognizeWithRetry(id, signal) {
-  let lastError = null
-  for (let attempt = 1; attempt <= MAX_RETRIES_ON_RATE_LIMIT; attempt++) {
-    if (signal?.aborted) {
-      throw createAbortError()
-    }
-    try {
-      return await recognizeCertificate(id, null, { signal })
-    } catch (err) {
-      if (isAbortError(err)) {
-        throw err
-      }
-      lastError = err
-      if (isRateLimitError(err) && attempt < MAX_RETRIES_ON_RATE_LIMIT) {
-        await cancellableSleep(RECOGNIZE_INTERVAL_MS * attempt, signal)
-        continue
-      }
-      throw err
-    }
-  }
-  throw lastError
+  return err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED'
 }
 
 const props = defineProps({
@@ -264,13 +217,7 @@ const showLargeBatchWarning = computed(() =>
 const estimatedHint = computed(() => {
   const count = candidateIds.value.length
   if (!count) return ''
-  const minMinutes = Math.max(1, Math.ceil((count * RECOGNIZE_INTERVAL_MS) / 60000))
-  const parts = [`约 ${minMinutes} 分钟起`]
-  parts.push('每张唯一证书约 1 次 Kimi 调用')
-  if (count > 1) {
-    parts.push('共用证书会自动复用')
-  }
-  return parts.join('，')
+  return `${count} 条 — 后端 ${DEFAULT_THREADS} 线程并发，约 1~3 分钟`
 })
 
 const progressPercent = computed(() => {
@@ -317,20 +264,13 @@ const summarySubTitle = computed(() => {
   return `成功 ${s.successCount} 条（一致 ${s.passedCount}，不一致 ${s.diffCount}），失败 ${s.failCount} 条`
 })
 
-function isBatchCancelled(runId) {
-  return runId !== batchRunId
-}
-
 function forceStop() {
-  if (!running.value) {
-    return
-  }
-  batchRunId++
+  if (!running.value) return
   batchAbortController?.abort()
   batchAbortController = null
   running.value = false
   progress.currentId = null
-  ElMessage.warning('已终止，后续记录不会再调用 Kimi')
+  ElMessage.warning('已终止批量识别请求')
 }
 
 function forceStopAndClose() {
@@ -339,9 +279,7 @@ function forceStopAndClose() {
 }
 
 function handleBeforeClose(done) {
-  if (running.value) {
-    forceStop()
-  }
+  if (running.value) forceStop()
   done()
 }
 
@@ -357,9 +295,7 @@ async function handleOpen() {
 async function loadCandidates() {
   loadingCandidates.value = true
   try {
-    const params = {
-      skipRecognized: options.skipRecognized
-    }
+    const params = { skipRecognized: options.skipRecognized }
     if (scopedMode.value) {
       params.awardIds = props.scopeAwardIds
     } else if (options.year) {
@@ -372,26 +308,6 @@ async function loadCandidates() {
   }
 }
 
-function finishBatch(result, runId) {
-  if (runId !== batchRunId && !result.cancelled) {
-    return
-  }
-  running.value = false
-  progress.currentId = null
-  batchAbortController = null
-
-  if (visible.value) {
-    finished.value = true
-    summary.value = result
-    loadCandidates()
-  }
-
-  emit('finished', result)
-  if (result.successCount > 0 || result.failCount > 0 || result.cancelled) {
-    notifyRecognizeResult(result)
-  }
-}
-
 async function startBatchRecognize() {
   if (!candidateIds.value.length) {
     ElMessage.warning('没有可识别的记录，请先批量上传证书')
@@ -399,128 +315,100 @@ async function startBatchRecognize() {
   }
 
   if (!scopedMode.value && candidateIds.value.length >= RECOGNIZE_CONFIRM_THRESHOLD) {
-    const minutes = Math.ceil((candidateIds.value.length * RECOGNIZE_INTERVAL_MS) / 60000)
     try {
       await ElMessageBox.confirm(
-        `即将识别 ${candidateIds.value.length} 条记录，预计至少 ${minutes} 分钟（受 Kimi 限流影响可能更长）。\n\n建议：先按年度筛选缩小范围，或分批上传后使用「本批关联后识别」。\n\n确定继续全量识别吗？`,
+        `即将识别 ${candidateIds.value.length} 条记录，后端 ${DEFAULT_THREADS} 线程并发处理。\n\n确定继续吗？`,
         '批量识别规模较大',
         { type: 'warning', confirmButtonText: '继续识别', cancelButtonText: '取消' }
       )
-    } catch {
-      return
-    }
+    } catch { return }
   }
 
-  batchRunId++
-  const runId = batchRunId
+  // 构建请求参数（与 candidates 查询一致）
+  const params = { skipRecognized: options.skipRecognized }
+  if (scopedMode.value) {
+    params.awardIds = props.scopeAwardIds
+  } else if (options.year) {
+    params.year = options.year
+  }
+
   batchAbortController?.abort()
   batchAbortController = new AbortController()
-  const signal = batchAbortController.signal
 
   running.value = true
   finished.value = false
   summary.value = null
   progress.total = candidateIds.value.length
   progress.current = 0
+  progress.currentId = null
 
   const result = {
-    successCount: 0,
-    failCount: 0,
-    passedCount: 0,
-    diffCount: 0,
-    cancelled: false,
-    remainingCount: 0,
-    errors: []
+    successCount: 0, failCount: 0, passedCount: 0, diffCount: 0,
+    cancelled: false, remainingCount: 0, errors: []
   }
 
   try {
-    for (let index = 0; index < candidateIds.value.length; index++) {
-      if (isBatchCancelled(runId) || signal.aborted) {
-        result.cancelled = true
-        result.remainingCount = candidateIds.value.length - index
-        break
-      }
+    const signal = batchAbortController.signal
+    const response = await batchRecognize(params, DEFAULT_THREADS)
 
-      const id = candidateIds.value[index]
-      progress.currentId = id
-      let reusedResult = false
-      try {
-        const verify = await recognizeWithRetry(id, signal)
-        reusedResult = !!verify.reused
-        if (isBatchCancelled(runId)) {
-          result.cancelled = true
-          result.remainingCount = candidateIds.value.length - index - 1
-          break
-        }
+    if (signal.aborted) {
+      result.cancelled = true
+      result.remainingCount = candidateIds.value.length
+      return
+    }
+
+    const items = response.items || []
+    progress.current = items.length
+    progress.total = items.length
+
+    for (const item of items) {
+      if (item.success && item.verifyResult) {
         result.successCount++
-        const hasDiff = (verify.compareItems || []).some(
-          (item) => (item.status || (item.matched === false ? 'mismatch' : 'match')) === 'mismatch'
+        const hasDiff = (item.verifyResult.compareItems || []).some(
+          (i) => (i.status || (i.matched === false ? 'mismatch' : 'match')) === 'mismatch'
         )
-        if (hasDiff) {
-          result.diffCount++
-        } else {
-          result.passedCount++
-        }
-        if (reusedResult) {
-          result.reusedCount = (result.reusedCount || 0) + 1
-        }
-      } catch (err) {
-        if (isAbortError(err) || isBatchCancelled(runId)) {
-          result.cancelled = true
-          result.remainingCount = candidateIds.value.length - index
-          break
-        }
+        if (hasDiff) result.diffCount++
+        else result.passedCount++
+        if (item.verifyResult.reused) result.reusedCount = (result.reusedCount || 0) + 1
+      } else {
         result.failCount++
         let studentName = '—'
-        let studentId = String(id)
+        let studentId = String(item.awardId)
         try {
-          const detail = await fetchAwardDetail(id)
+          const detail = await fetchAwardDetail(item.awardId)
           studentName = detail.studentName || studentName
           studentId = detail.studentId || studentId
-        } catch {
-          // ignore
-        }
-        const message = isRateLimitError(err)
-          ? 'Kimi 服务繁忙或限流，请等待 1~2 分钟后再试'
-          : err.message || '识别失败'
+        } catch { /* ignore */ }
         result.errors.push({
-          awardId: id,
+          awardId: item.awardId,
           studentName,
           studentId,
-          message
+          message: item.error || '识别失败'
         })
-      } finally {
-        if (isBatchCancelled(runId)) {
-          result.cancelled = true
-          result.remainingCount = Math.max(result.remainingCount, candidateIds.value.length - index - 1)
-          progress.current++
-          break
-        }
-        progress.current++
-        if (index < candidateIds.value.length - 1 && !reusedResult) {
-            try {
-              await cancellableSleep(RECOGNIZE_INTERVAL_MS, signal)
-            } catch (err) {
-              if (isAbortError(err) || isBatchCancelled(runId)) {
-                result.cancelled = true
-                result.remainingCount = candidateIds.value.length - index - 1
-              } else {
-                throw err
-              }
-              break
-            }
-        }
       }
     }
   } catch (err) {
-    if (isAbortError(err) || isBatchCancelled(runId)) {
+    if (isAbortError(err)) {
       result.cancelled = true
-      result.remainingCount = Math.max(0, candidateIds.value.length - progress.current)
+      result.remainingCount = candidateIds.value.length - progress.current
     } else {
-      throw err
+      ElMessage.error('批量识别请求失败: ' + (err.message || '未知错误'))
+      result.failCount = candidateIds.value.length - result.successCount
     }
   } finally {
-    finishBatch(result, runId)
+    running.value = false
+    progress.currentId = null
+    batchAbortController = null
+
+    if (visible.value) {
+      finished.value = true
+      summary.value = result
+      loadCandidates()
+    }
+    emit('finished', result)
+    if (result.successCount > 0 || result.failCount > 0 || result.cancelled) {
+      notifyRecognizeResult(result)
+    }
   }
 }
 

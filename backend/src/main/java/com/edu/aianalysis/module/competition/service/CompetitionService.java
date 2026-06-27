@@ -9,6 +9,7 @@ import com.edu.aianalysis.module.competition.dto.*;
 import com.edu.aianalysis.module.competition.entity.CompetitionAward;
 import com.edu.aianalysis.module.competition.mapper.CompetitionAwardMapper;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -28,7 +29,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CompetitionService {
@@ -317,6 +324,76 @@ public class CompetitionService {
         award.setStatus(compareService.hasDiff(verify.getCompareItems()) ? "diff" : "passed");
         awardMapper.updateById(award);
         return verify;
+    }
+
+    /**
+     * 批量并发识别 — 使用线程池并行调用 FastAPI OCR 服务
+     *
+     * @param awardIds 待识别奖项 ID 列表
+     * @param parallelism 并发线程数（默认 3）
+     */
+    public BatchRecognizeResponse batchRecognize(List<Long> awardIds, int parallelism) {
+        if (awardIds == null || awardIds.isEmpty()) {
+            throw new BusinessException("请指定待识别的记录");
+        }
+
+        int threads = Math.max(1, Math.min(parallelism <= 0 ? 5 : parallelism, 8));
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+
+        List<BatchRecognizeResponse.BatchItem> items = new ArrayList<>();
+        AtomicInteger successCount = new AtomicInteger(0);
+        AtomicInteger failCount = new AtomicInteger(0);
+
+        try {
+            List<CompletableFuture<BatchRecognizeResponse.BatchItem>> futures = awardIds.stream()
+                    .map(id -> CompletableFuture.supplyAsync(() -> recognizeOneItem(id), executor))
+                    .toList();
+
+            for (CompletableFuture<BatchRecognizeResponse.BatchItem> future : futures) {
+                try {
+                    BatchRecognizeResponse.BatchItem item = future.get(180, TimeUnit.SECONDS);
+                    items.add(item);
+                    if (item.isSuccess()) {
+                        successCount.incrementAndGet();
+                    } else {
+                        failCount.incrementAndGet();
+                    }
+                } catch (Exception e) {
+                    log.warn("批量识别单条超时或异常: {}", e.getMessage());
+                    failCount.incrementAndGet();
+                }
+            }
+        } finally {
+            executor.shutdownNow();
+        }
+
+        return BatchRecognizeResponse.builder()
+                .total(awardIds.size())
+                .successCount(successCount.get())
+                .failCount(failCount.get())
+                .items(items)
+                .build();
+    }
+
+    /**
+     * 单条识别（线程池任务），吞掉异常返回失败项
+     */
+    private BatchRecognizeResponse.BatchItem recognizeOneItem(Long awardId) {
+        try {
+            VerifyResponse verify = recognizeExisting(awardId);
+            return BatchRecognizeResponse.BatchItem.builder()
+                    .awardId(awardId)
+                    .success(true)
+                    .verifyResult(verify)
+                    .build();
+        } catch (Exception e) {
+            log.warn("识别失败 awardId={}: {}", awardId, e.getMessage());
+            return BatchRecognizeResponse.BatchItem.builder()
+                    .awardId(awardId)
+                    .success(false)
+                    .error(e.getMessage())
+                    .build();
+        }
     }
 
     public BatchRecognizeCandidatesResponse listRecognizeCandidates(BatchRecognizeRequest request) {

@@ -70,6 +70,14 @@ export function recognizeCertificate(id, file, config = {}) {
   })
 }
 
+/** 批量并发识别 — 一次请求，后端线程池并行处理 */
+export function batchRecognize(params = {}, threads = 5) {
+  return request.post('/competition/awards/recognize/batch', params, {
+    params: { threads },
+    timeout: 600000  // 10 分钟总超时
+  })
+}
+
 export function fetchVerifyResult(id) {
   return request.get(`/competition/awards/${id}/verify`)
 }

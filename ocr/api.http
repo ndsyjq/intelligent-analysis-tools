@@ -1,0 +1,51 @@
+# OCR 证书识别系统 — REST Client 示例
+# 在 VS Code / Cursor 中安装 REST Client 扩展后可直接发送请求
+
+@baseUrl = http://127.0.0.1:8000
+
+### 根路径
+GET {{baseUrl}}/
+Accept: application/json
+
+### 健康检查
+GET {{baseUrl}}/api/ocr/health
+Accept: application/json
+
+### LLM 提供商列表
+GET {{baseUrl}}/api/ocr/llm/providers
+Accept: application/json
+
+### 获取规则集
+GET {{baseUrl}}/api/ocr/rules
+Accept: application/json
+
+### OCR 识别（云端模式，默认）
+# 将 file 路径替换为本地证书图片
+POST {{baseUrl}}/api/ocr/recognize?cloud_only=true
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="certificate.jpg"
+Content-Type: image/jpeg
+
+< ./uploads/certificate.jpg
+------Boundary--
+
+### 智能文本比对
+POST {{baseUrl}}/api/ocr/match
+Content-Type: application/json
+
+{
+  "text1": "张三",
+  "text2": "张 三",
+  "threshold": 0.75
+}
+
+### 从文本提取结构化信息
+POST {{baseUrl}}/api/ocr/extract
+Content-Type: application/json
+
+{
+  "text": "2025年度 中国国际大学生创新大赛 一等奖 张三",
+  "template_type": "certificate"
+}

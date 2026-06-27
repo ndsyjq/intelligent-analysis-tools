@@ -26,8 +26,8 @@
           <el-option label="教务审核员" value="auditor" />
         </el-select>
         <div class="user-info">
-          <el-avatar :size="28" class="user-avatar">沈</el-avatar>
-          <span>沈牧溪 [shenmuxi]</span>
+          <el-avatar :size="28" class="user-avatar">管</el-avatar>
+          <span>管理员</span>
         </div>
       </div>
     </header>

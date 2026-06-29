@@ -42,7 +42,7 @@ CREATE TABLE certificate_extraction (
     competition_level   VARCHAR(32)  DEFAULT NULL,
     work_name           VARCHAR(200) DEFAULT NULL,
     award_level         VARCHAR(32)  DEFAULT NULL,
-    award_year          VARCHAR(8)   DEFAULT NULL,
+    award_year          VARCHAR(50)  DEFAULT NULL,
     award_date          VARCHAR(32)  DEFAULT NULL,
     supervisor          VARCHAR(64)  DEFAULT NULL,
     ocr_full_text       MEDIUMTEXT   DEFAULT NULL COMMENT 'OCR全文',

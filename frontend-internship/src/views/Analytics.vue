@@ -56,33 +56,33 @@
         </div>
         <el-row :gutter="16" class="summary-row">
           <el-col :xs="24" :sm="8">
-            <div class="stat-card">
+            <div class="stat-card animate__animated animate__fadeInUp">
               <div class="stat-inner">
                 <div>
                   <div class="label">实习人数</div>
-                  <div class="value">{{ analytics.totalCount }}</div>
+                  <div class="value number-tick">{{ animatedTotalCount }}</div>
                 </div>
                 <div class="stat-icon icon-count"><el-icon><User /></el-icon></div>
               </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="8">
-            <div class="stat-card">
+            <div class="stat-card animate__animated animate__fadeInUp anim-delay-200">
               <div class="stat-inner">
                 <div>
                   <div class="label">总实习天数</div>
-                  <div class="value">{{ analytics.totalDays }}</div>
+                  <div class="value number-tick">{{ animatedTotalDays }}</div>
                 </div>
                 <div class="stat-icon icon-days"><el-icon><Calendar /></el-icon></div>
               </div>
             </div>
           </el-col>
           <el-col :xs="24" :sm="8">
-            <div class="stat-card">
+            <div class="stat-card animate__animated animate__fadeInUp anim-delay-400">
               <div class="stat-inner">
                 <div>
                   <div class="label">平均实习天数</div>
-                  <div class="value">{{ analytics.avgDays }}</div>
+                  <div class="value number-tick">{{ animatedAvgDays }}</div>
                 </div>
                 <div class="stat-icon icon-avg"><el-icon><TrendCharts /></el-icon></div>
               </div>
@@ -101,7 +101,7 @@
         <el-row :gutter="16" class="chart-grid">
           <!-- 专业 Top N -->
           <el-col :span="24">
-            <el-card shadow="never" class="chart-card">
+            <el-card shadow="never" class="chart-card animate__animated animate__fadeInUp">
               <template #header>
                 <div class="chart-card-header">
                   <div class="chart-card-title">
@@ -117,7 +117,7 @@
 
           <!-- 类型 + 年级 -->
           <el-col :xs="24" :lg="12">
-            <el-card shadow="never" class="chart-card chart-card-fixed">
+            <el-card shadow="never" class="chart-card chart-card-fixed animate__animated animate__fadeInUp anim-delay-200">
               <template #header>
                 <div class="chart-card-header">
                   <div class="chart-card-title">
@@ -130,7 +130,7 @@
             </el-card>
           </el-col>
           <el-col :xs="24" :lg="12">
-            <el-card shadow="never" class="chart-card chart-card-fixed">
+            <el-card shadow="never" class="chart-card chart-card-fixed animate__animated animate__fadeInUp anim-delay-300">
               <template #header>
                 <div class="chart-card-header">
                   <div class="chart-card-title">
@@ -145,7 +145,7 @@
 
           <!-- 天数分布 + 学期趋势 -->
           <el-col :xs="24" :lg="12">
-            <el-card shadow="never" class="chart-card chart-card-fixed">
+            <el-card shadow="never" class="chart-card chart-card-fixed animate__animated animate__fadeInUp anim-delay-400">
               <template #header>
                 <div class="chart-card-header">
                   <div class="chart-card-title">
@@ -158,7 +158,7 @@
             </el-card>
           </el-col>
           <el-col :xs="24" :lg="12">
-            <el-card shadow="never" class="chart-card chart-card-fixed">
+            <el-card shadow="never" class="chart-card chart-card-fixed animate__animated animate__fadeInUp anim-delay-500">
               <template #header>
                 <div class="chart-card-header">
                   <div class="chart-card-title">
@@ -239,6 +239,7 @@ import {
 } from '@element-plus/icons-vue'
 import DimensionFilter from '@/components/DimensionFilter.vue'
 import StatChart from '@/components/StatChart.vue'
+import { useAnimatedNumber } from '@/composables/useAnimatedNumber'
 import {
   downloadExportExcel,
   downloadExportPdf,
@@ -253,9 +254,14 @@ const exportingWord = ref(false)
 const analytics = ref(null)
 const filterRef = ref(null)
 
+// 统计数字滚动动画
+const animatedTotalCount = useAnimatedNumber(computed(() => analytics.value?.totalCount ?? 0), { duration: 1000, delay: 0 })
+const animatedTotalDays = useAnimatedNumber(computed(() => analytics.value?.totalDays ?? 0), { duration: 1000, delay: 150 })
+const animatedAvgDays = useAnimatedNumber(computed(() => analytics.value?.avgDays ?? 0), { duration: 1000, delay: 300 })
+
 const headerStyle = {
-  background: '#f5fafa',
-  color: '#606266',
+  background: '#f1f5f9',
+  color: '#4b5563',
   fontWeight: 600
 }
 
@@ -275,14 +281,14 @@ const majorTablePagination = reactive({
 
 const MAJOR_CHART_TOP_N = 15
 
-const chartColors = ['#1a7a8c', '#3aa0b0', '#5ec4d4', '#89d4df', '#f0a020', '#e66b6b']
+const chartColors = ['#0d9488', '#14b8a6', '#2dd4bf', '#5eead4', '#f59e0b', '#ef4444']
 
 const barGradient = {
   type: 'linear',
   x: 0, y: 0, x2: 1, y2: 0,
   colorStops: [
-    { offset: 0, color: '#1a7a8c' },
-    { offset: 1, color: '#5ec4d4' }
+    { offset: 0, color: '#0d9488' },
+    { offset: 1, color: '#2dd4bf' }
   ]
 }
 
@@ -290,8 +296,8 @@ const barGradientVertical = {
   type: 'linear',
   x: 0, y: 0, x2: 0, y2: 1,
   colorStops: [
-    { offset: 0, color: '#3aa0b0' },
-    { offset: 1, color: '#1a7a8c' }
+    { offset: 0, color: '#14b8a6' },
+    { offset: 1, color: '#0d9488' }
   ]
 }
 
@@ -304,8 +310,8 @@ function buildVerticalBarOption(data, valueKey = 'count') {
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: '#d4e8ec',
-      textStyle: { color: '#303133' }
+      borderColor: '#cbd5e1',
+      textStyle: { color: '#374151' }
     },
     grid: { left: 48, right: 24, bottom: rotate ? 44 : 32, top: 40 },
     xAxis: {
@@ -314,23 +320,23 @@ function buildVerticalBarOption(data, valueKey = 'count') {
       axisLabel: {
         rotate,
         interval: 0,
-        color: '#606266',
+        color: '#4b5563',
         formatter: (value) => (value.length > 10 ? `${value.slice(0, 10)}…` : value)
       },
-      axisLine: { lineStyle: { color: '#e4e9ed' } }
+      axisLine: { lineStyle: { color: '#e5e7eb' } }
     },
     yAxis: {
       type: 'value',
       minInterval: 1,
-      splitLine: { lineStyle: { color: '#f0f2f5', type: 'dashed' } },
-      axisLabel: { color: '#909399' }
+      splitLine: { lineStyle: { color: '#e5e7eb', type: 'dashed' } },
+      axisLabel: { color: '#6b7280' }
     },
     series: [{
       type: 'bar',
       data: values,
       barMaxWidth: 48,
       itemStyle: { borderRadius: [6, 6, 0, 0], color: barGradientVertical },
-      label: { show: true, position: 'top', color: '#606266', fontSize: 11 }
+      label: { show: true, position: 'top', color: '#4b5563', fontSize: 11 }
     }]
   }
 }
@@ -346,8 +352,8 @@ function buildHorizontalBarOption(data, valueKey = 'count', topN = MAJOR_CHART_T
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
       backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: '#d4e8ec',
-      textStyle: { color: '#303133' },
+      borderColor: '#cbd5e1',
+      textStyle: { color: '#374151' },
       formatter: (params) => {
         const item = params[0]
         return `${item.name}<br/>人数：<b>${item.value}</b>`
@@ -357,15 +363,15 @@ function buildHorizontalBarOption(data, valueKey = 'count', topN = MAJOR_CHART_T
     xAxis: {
       type: 'value',
       minInterval: 1,
-      splitLine: { lineStyle: { color: '#f0f2f5', type: 'dashed' } },
-      axisLabel: { color: '#909399' }
+      splitLine: { lineStyle: { color: '#e5e7eb', type: 'dashed' } },
+      axisLabel: { color: '#6b7280' }
     },
     yAxis: {
       type: 'category',
       data: names,
       inverse: true,
       axisLabel: {
-        color: '#606266',
+        color: '#4b5563',
         width: 160,
         overflow: 'truncate',
         formatter: (value) => (value.length > 16 ? `${value.slice(0, 16)}…` : value)
@@ -378,7 +384,7 @@ function buildHorizontalBarOption(data, valueKey = 'count', topN = MAJOR_CHART_T
       data: values,
       barMaxWidth: 20,
       itemStyle: { borderRadius: [0, 4, 4, 0], color: barGradient },
-      label: { show: true, position: 'right', color: '#606266', fontSize: 11 }
+      label: { show: true, position: 'right', color: '#4b5563', fontSize: 11 }
     }]
   }
 }
@@ -401,7 +407,7 @@ function buildPieOption(data) {
       trigger: 'item',
       formatter: '{b}: {c} ({d}%)',
       backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: '#d4e8ec'
+      borderColor: '#cbd5e1'
     },
     legend: { bottom: 0, textStyle: { color: '#606266' } },
     series: [{
@@ -423,19 +429,19 @@ function buildLineOption(data) {
     tooltip: {
       trigger: 'axis',
       backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: '#d4e8ec'
+      borderColor: '#cbd5e1'
     },
     grid: { left: 48, right: 24, bottom: 32, top: 32 },
     xAxis: {
       type: 'category',
       data: names,
-      axisLine: { lineStyle: { color: '#e4e9ed' } },
+      axisLine: { lineStyle: { color: '#e5e7eb' } },
       axisLabel: { color: '#606266' }
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: '#f0f2f5', type: 'dashed' } },
-      axisLabel: { color: '#909399' }
+      splitLine: { lineStyle: { color: '#e5e7eb', type: 'dashed' } },
+      axisLabel: { color: '#6b7280' }
     },
     series: [{
       type: 'line',
@@ -573,7 +579,7 @@ onMounted(loadAnalytics)
 .section-heading-text {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2937;
 }
 
 .toolbar-row {
@@ -584,7 +590,7 @@ onMounted(loadAnalytics)
   gap: 12px;
   margin-top: 4px;
   padding-top: 16px;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid #e5e7eb;
 }
 
 .toolbar-group {
@@ -633,7 +639,7 @@ onMounted(loadAnalytics)
   gap: 8px;
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2937;
 }
 
 .chart-card-icon {
@@ -649,13 +655,13 @@ onMounted(loadAnalytics)
 }
 
 .chart-card-icon.icon-pie {
-  background: #fef3e6;
-  color: #e6a23c;
+  background: #fef3c7;
+  color: #d97706;
 }
 
 .chart-card-icon.icon-line {
-  background: #eef7ee;
-  color: #67c23a;
+  background: #d1fae5;
+  color: #059669;
 }
 
 .chart-card-desc {
@@ -675,7 +681,7 @@ onMounted(loadAnalytics)
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid #e5e7eb;
 }
 
 .cell-highlight {

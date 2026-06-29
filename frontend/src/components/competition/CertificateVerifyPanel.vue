@@ -8,12 +8,12 @@
         <div class="panel-title-block">
           <div class="panel-title">证书识别与比对结果</div>
           <div v-if="extracted" class="panel-subtitle">
-            <span v-if="extracted.visionUsed" class="vision-badge">Kimi 视觉识别</span>
-            <span>{{ extracted.ocrProvider }}</span>
+            <span v-if="extracted.visionUsed" class="vision-badge">智能视觉识别</span>
+            <span>{{ friendlyProvider(extracted.ocrProvider) }}</span>
             <span class="dot">·</span>
             <span>{{ formatTime(extracted.processTimeMs) }}</span>
             <span class="dot">·</span>
-            <span>置信度 {{ formatConfidence(extracted.ocrConfidence) }}</span>
+            <span>识别可信度 {{ formatConfidence(extracted.ocrConfidence) }}</span>
           </div>
         </div>
       </div>
@@ -47,10 +47,10 @@
 
       <div class="compare-list">
         <div
-          v-for="row in compareItems"
+          v-for="(row, idx) in compareItems"
           :key="row.label"
-          class="compare-card"
-          :class="`compare-card--${resolveStatus(row)}`"
+          class="compare-card animate__animated animate__fadeInLeft"
+          :class="[`compare-card--${resolveStatus(row)}`, `anim-delay-${(idx % 5 + 1) * 100}`]"
         >
           <div class="compare-card-head">
             <span class="compare-field">{{ row.label }}</span>
@@ -73,7 +73,7 @@
 
     <div v-if="extracted" class="extract-section">
       <div class="section-head collapsible" @click="detailExpanded = !detailExpanded">
-        <span class="section-title">OCR 结构化抽取明细</span>
+        <span class="section-title">证书信息提取明细</span>
         <el-icon class="collapse-icon" :class="{ expanded: detailExpanded }"><ArrowDown /></el-icon>
       </div>
       <el-collapse-transition>
@@ -85,7 +85,7 @@
             </div>
           </div>
           <div v-if="extracted.rawText" class="raw-text-block">
-            <div class="raw-text-title">证书原文转录</div>
+            <div class="raw-text-title">证书原文内容</div>
             <pre class="raw-text-content">{{ extracted.rawText }}</pre>
           </div>
         </div>
@@ -175,6 +175,16 @@ function formatConfidence(value) {
   if (value == null) return '—'
   return `${(value * 100).toFixed(0)}%`
 }
+
+function friendlyProvider(name) {
+  if (!name) return '—'
+  const map = {
+    'PaddleOCR': '文字识别',
+    'kimi-k2.6': '智能视觉识别',
+    'mock-ocr': '智能识别'
+  }
+  return map[name] || name
+}
 </script>
 
 <style scoped>
@@ -214,7 +224,7 @@ function formatConfidence(value) {
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #5b4b8a 0%, #7c6bae 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
   color: #fff;
   display: flex;
   align-items: center;
@@ -245,8 +255,8 @@ function formatConfidence(value) {
   padding: 1px 8px;
   margin-right: 2px;
   border-radius: 999px;
-  background: rgba(64, 158, 255, 0.12);
-  color: #2563eb;
+  background: var(--primary-soft);
+  color: var(--primary);
   font-weight: 600;
 }
 
@@ -439,7 +449,7 @@ function formatConfidence(value) {
 }
 
 .value-block--cert {
-  background: rgba(91, 75, 138, 0.03);
+  background: rgba(79, 107, 237, 0.04);
 }
 
 .value-label {
@@ -457,7 +467,7 @@ function formatConfidence(value) {
 }
 
 .value-block--cert .value-text {
-  color: #5b4b8a;
+  color: var(--primary);
   font-weight: 500;
 }
 

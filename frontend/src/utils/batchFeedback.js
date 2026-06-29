@@ -65,12 +65,12 @@ export function notifyUploadError(err) {
   if (msg.includes('Network Error') || msg.includes('ERR_CONNECTION') || msg.includes('连接')) {
     ElNotification({
       title: '无法连接服务器',
-      message: '请确认 IDEA 中后端已启动，且控制台显示 Tomcat started on port 8080。',
+      message: '请确认后端服务已正常启动。如持续无法连接，请联系系统管理员。',
       type: 'error',
       duration: 8000,
       position: 'top-right'
     })
-    ElMessage.error('后端未连接，请先启动后端服务')
+    ElMessage.error('无法连接服务器，请确认服务已启动')
     return
   }
   if (msg.includes('每次最多')) {
@@ -79,7 +79,7 @@ export function notifyUploadError(err) {
   }
   ElNotification({
     title: '上传失败',
-    message: msg || '请稍后重试；若持续失败，请查看 IDEA 后端控制台日志。',
+    message: msg || '请稍后重试；若持续失败，请联系系统管理员。',
     type: 'error',
     duration: 6000,
     position: 'top-right'
@@ -97,7 +97,7 @@ export function getRecognizeResultMeta(summary) {
       alertType: 'warning',
       title: '批量识别已终止',
       description: `已完成 ${successCount} 条，失败 ${failCount} 条，剩余 ${remainingCount} 条未处理。`,
-      hint: '后续记录不会再调用 Kimi API。可随时重新打开批量识别继续处理。'
+      hint: '后续记录不会再调用智能识别服务。可随时重新打开批量识别继续处理。'
     }
   }
 
@@ -105,7 +105,7 @@ export function getRecognizeResultMeta(summary) {
     return {
       alertType: 'error',
       title: '批量识别未成功',
-      description: '本批记录均未能完成 Kimi 识别，常见原因是 API 限流(429) 或 Key 未配置。',
+      description: '本批记录均未能完成智能识别，常见原因是请求过于频繁，请稍后重试或 Key 未配置。',
       hint: '请稍等几分钟后重试，或减少单次识别数量。'
     }
   }
@@ -147,6 +147,6 @@ export function notifyRecognizeResult(summary) {
   } else if (meta.alertType === 'warning') {
     ElMessage.warning(`成功 ${summary.successCount} 条，失败 ${summary.failCount} 条`)
   } else {
-    ElMessage.error('识别全部失败，请检查 Kimi API 配置或稍后重试')
+    ElMessage.error('识别全部失败，请检查智能识别服务配置或稍后重试')
   }
 }

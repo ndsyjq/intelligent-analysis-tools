@@ -28,24 +28,21 @@
         <div class="sidebar-title">功能导航</div>
         <el-menu
           :default-active="activeMenu"
-          :default-openeds="['internship']"
           router
           class="sidebar-menu"
         >
-          <el-sub-menu index="internship">
-            <template #title>
-              <el-icon><Briefcase /></el-icon>
-              <span>实习管理</span>
-            </template>
-            <el-menu-item index="/internship/import">
-              <el-icon><Upload /></el-icon>
-              <span>Excel 导入</span>
-            </el-menu-item>
-            <el-menu-item index="/internship/analytics">
-              <el-icon><DataAnalysis /></el-icon>
-              <span>数据分析</span>
-            </el-menu-item>
-          </el-sub-menu>
+          <div class="menu-group-title">
+            <el-icon><Briefcase /></el-icon>
+            <span>实习管理</span>
+          </div>
+          <el-menu-item index="/internship/import">
+            <el-icon><Upload /></el-icon>
+            <span>数据导入</span>
+          </el-menu-item>
+          <el-menu-item index="/internship/analytics">
+            <el-icon><DataAnalysis /></el-icon>
+            <span>数据概览</span>
+          </el-menu-item>
         </el-menu>
       </aside>
 
@@ -65,7 +62,11 @@
 
         <div class="page-container">
           <router-view v-slot="{ Component }">
-            <transition name="fade" mode="out-in">
+            <transition
+              mode="out-in"
+              enter-active-class="animate__animated animate__fadeInUp animate__faster"
+              leave-active-class="animate__animated animate__fadeOutDown animate__faster"
+            >
               <component :is="Component" />
             </transition>
           </router-view>
@@ -84,8 +85,8 @@ const router = useRouter()
 const activeMenu = computed(() => route.path)
 
 const openTabs = ref([
-  { path: '/internship/import', title: 'Excel 导入', icon: 'Upload' },
-  { path: '/internship/analytics', title: '数据分析', icon: 'DataAnalysis' }
+  { path: '/internship/import', title: '数据导入', icon: 'Upload' },
+  { path: '/internship/analytics', title: '数据概览', icon: 'DataAnalysis' }
 ])
 
 function reloadPage() {
@@ -165,7 +166,7 @@ function reloadPage() {
 }
 
 .user-avatar {
-  background: linear-gradient(135deg, #4db8c9 0%, #2d9aab 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
   font-size: 12px;
 }
 
@@ -193,6 +194,16 @@ function reloadPage() {
   color: #909399;
   font-weight: 500;
   letter-spacing: 0.5px;
+}
+
+.menu-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
 }
 
 .sidebar-menu {
@@ -226,7 +237,7 @@ function reloadPage() {
   align-items: flex-end;
   gap: 4px;
   padding: 10px 16px 0;
-  background: #e5edf0;
+  background: #e5e7eb;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
   flex-shrink: 0;
@@ -237,19 +248,19 @@ function reloadPage() {
   align-items: center;
   gap: 6px;
   padding: 9px 16px;
-  background: #d8e4e8;
-  border: 1px solid #c5d5db;
+  background: #e9ecf1;
+  border: 1px solid #d1d5db;
   border-bottom: none;
   border-radius: 8px 8px 0 0;
   font-size: 13px;
-  color: #5a6b73;
+  color: #6b7280;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .tab-item:hover {
-  background: #ecf2f4;
+  background: #f3f4f6;
   color: var(--primary);
 }
 
@@ -258,7 +269,7 @@ function reloadPage() {
   color: var(--primary);
   font-weight: 600;
   border-color: var(--border);
-  box-shadow: 0 -2px 6px rgba(26, 90, 104, 0.06);
+  box-shadow: 0 -2px 6px rgba(13, 148, 136, 0.06);
 }
 
 .tab-icon {

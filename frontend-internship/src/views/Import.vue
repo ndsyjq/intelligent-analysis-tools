@@ -1,11 +1,11 @@
 <template>
-  <div class="import-page page-card">
+  <div class="import-page page-card animate__animated animate__fadeInUp">
     <div class="page-header">
       <h2 class="page-title">实习信息 Excel 导入</h2>
       <p class="page-subtitle">下载标准模板、批量上传实习数据，系统自动解析表头并计算实习天数</p>
     </div>
 
-    <el-card shadow="never" class="section-card upload-card" :class="{ 'is-collapsed': !uploadExpanded }">
+    <el-card shadow="never" class="section-card upload-card animate__animated animate__fadeInUp anim-delay-200" :class="{ 'is-collapsed': !uploadExpanded }">
       <template #header>
         <div class="card-header-row upload-header" @click="uploadExpanded = !uploadExpanded">
           <div class="card-header-title">
@@ -31,46 +31,49 @@
         支持 .xlsx / .xls 格式，系统会自动识别表头并解析字段，根据起止日期自动计算实习天数。
       </el-alert>
 
-      <div class="upload-zone" :class="{ 'has-file': selectedFile }">
-        <div class="upload-zone-icon">
-          <el-icon><Document /></el-icon>
-        </div>
-        <div class="upload-zone-title">
-          {{ selectedFile ? '已选择文件，可开始导入' : '选择或上传 Excel 文件' }}
-        </div>
-        <div class="upload-zone-desc">
-          建议先下载标准模板填写，确保字段格式正确
-        </div>
-        <div class="upload-actions-row">
-          <el-button type="primary" plain :loading="downloading" @click="handleDownloadTemplate">
-            <el-icon class="btn-icon"><Download /></el-icon>
-            下载导入模板
-          </el-button>
-          <el-upload :auto-upload="false" :show-file-list="false" accept=".xlsx,.xls" @change="handleFileChange">
-            <el-button type="primary">
-              <el-icon class="btn-icon"><FolderOpened /></el-icon>
-              选择 Excel 文件
+      <el-upload
+        drag
+        :auto-upload="false"
+        :show-file-list="false"
+        accept=".xlsx,.xls"
+        @change="handleFileChange"
+        class="upload-zone-wrapper"
+      >
+        <div class="upload-zone" :class="{ 'has-file': selectedFile }">
+          <div class="upload-zone-icon">
+            <el-icon><UploadFilled /></el-icon>
+          </div>
+          <div class="upload-zone-title">
+            {{ selectedFile ? '已选择文件，可开始导入' : '拖拽 Excel 文件到此处，或点击上传' }}
+          </div>
+          <div class="upload-zone-desc">
+            建议先下载标准模板填写，确保字段格式正确 · 支持 .xlsx / .xls
+          </div>
+          <div class="upload-actions-row">
+            <el-button type="primary" plain :loading="downloading" @click.stop="handleDownloadTemplate">
+              <el-icon class="btn-icon"><Download /></el-icon>
+              下载导入模板
             </el-button>
-          </el-upload>
-          <el-button
-            type="success"
-            :loading="importing"
-            :disabled="!selectedFile"
-            @click="handleImport"
-          >
-            <el-icon class="btn-icon"><Upload /></el-icon>
-            开始导入
-          </el-button>
+            <el-button
+              type="success"
+              :loading="importing"
+              :disabled="!selectedFile"
+              @click.stop="handleImport"
+            >
+              <el-icon class="btn-icon"><Upload /></el-icon>
+              开始导入
+            </el-button>
+          </div>
+          <div v-if="selectedFileName" class="file-badge-wrap">
+            <span class="file-badge">
+              <el-icon><Document /></el-icon>
+              <span class="file-name-text">{{ selectedFileName }}</span>
+            </span>
+          </div>
         </div>
-        <div v-if="selectedFileName" class="file-badge-wrap">
-          <span class="file-badge">
-            <el-icon><Document /></el-icon>
-            <span class="file-name-text">{{ selectedFileName }}</span>
-          </span>
-        </div>
-      </div>
+      </el-upload>
 
-      <div v-if="importResult" class="import-result">
+      <div v-if="importResult" class="import-result animate__animated animate__fadeInUp">
         <div class="result-summary" :class="{ 'has-error': importResult.failCount > 0 }">
           <div class="result-stat stat-success">
             <div class="stat-num">{{ importResult.successCount }}</div>
@@ -287,7 +290,7 @@ import DimensionFilter from '@/components/DimensionFilter.vue'
 import { downloadImportTemplate, fetchImportErrors, fetchRecords, importRecords } from '@/api/internship'
 import { formatDateTime } from '@/utils/date'
 
-const uploadExpanded = ref(false)
+const uploadExpanded = ref(true)
 const activeTab = ref('success')
 const records = ref([])
 const total = ref(0)
@@ -330,14 +333,14 @@ const paginatedErrors = computed(() => {
 })
 
 const headerStyle = {
-  background: '#f5fafa',
-  color: '#606266',
+  background: '#f1f5f9',
+  color: '#4b5563',
   fontWeight: 600
 }
 
 const failHeaderStyle = {
-  background: '#fef5f5',
-  color: '#606266',
+  background: '#fef2f2',
+  color: '#4b5563',
   fontWeight: 600
 }
 
@@ -525,7 +528,7 @@ onMounted(() => {
 
 .collapse-arrow {
   font-size: 16px;
-  color: #909399;
+  color: #6b7280;
   transition: transform 0.25s ease;
 }
 
@@ -540,6 +543,34 @@ onMounted(() => {
 .tip-alert {
   margin-bottom: 16px;
   border-radius: var(--radius-sm);
+}
+
+/* ===== 拖拽上传区域 ===== */
+.upload-zone-wrapper {
+  width: 100%;
+}
+
+.upload-zone-wrapper :deep(.el-upload) {
+  width: 100%;
+}
+
+.upload-zone-wrapper :deep(.el-upload-dragger) {
+  width: 100%;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+}
+
+/* 拖拽悬停时的高亮效果 */
+.upload-zone-wrapper :deep(.el-upload-dragger.is-dragover) {
+  border: 2px dashed var(--primary);
+  background: var(--primary-soft);
+}
+
+.upload-zone-wrapper :deep(.el-upload-dragger.is-dragover) .upload-zone {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .file-badge-wrap {
@@ -560,13 +591,13 @@ onMounted(() => {
   gap: 12px;
   padding: 16px;
   border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, #f0faf3 0%, #f5fbfc 100%);
-  border: 1px solid #d4ebe0;
+  background: linear-gradient(135deg, #ecfdf5 0%, #f8fafc 100%);
+  border: 1px solid #a7f3d0;
 }
 
 .result-summary.has-error {
-  background: linear-gradient(135deg, #fffbf5 0%, #f5fbfc 100%);
-  border-color: #f0dfc4;
+  background: linear-gradient(135deg, #fffbeb 0%, #f8fafc 100%);
+  border-color: #fde68a;
 }
 
 .result-stat {
@@ -589,8 +620,8 @@ onMounted(() => {
   color: var(--text-secondary);
 }
 
-.stat-success .stat-num { color: #67c23a; }
-.stat-fail .stat-num { color: #f56c6c; }
+.stat-success .stat-num { color: #10b981; }
+.stat-fail .stat-num { color: #ef4444; }
 .stat-total .stat-num { color: var(--primary); }
 
 .result-meta {
@@ -606,15 +637,15 @@ onMounted(() => {
   font-size: 13px;
 }
 
-.success-tip { color: #67c23a; }
-.warn-tip { color: #e6a23c; }
+.success-tip { color: #10b981; }
+.warn-tip { color: #f59e0b; }
 
 .error-panel {
   margin-top: 16px;
   padding: 16px;
   border-radius: var(--radius-sm);
-  background: #fffafa;
-  border: 1px solid #fde2e2;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
 }
 
 .error-panel-header {
@@ -630,7 +661,7 @@ onMounted(() => {
   gap: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .error-table {
@@ -638,12 +669,12 @@ onMounted(() => {
 }
 
 .error-msg {
-  color: #f56c6c;
+  color: #ef4444;
 }
 
 .time-text {
   font-size: 13px;
-  color: #606266;
+  color: #6b7280;
   font-variant-numeric: tabular-nums;
 }
 
@@ -666,8 +697,8 @@ onMounted(() => {
 .fail-filter-form {
   margin-bottom: 4px;
   padding: 12px 16px 4px;
-  background: #fffafa;
-  border: 1px solid #fde2e2;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
   border-radius: var(--radius-sm);
 }
 
@@ -693,7 +724,7 @@ onMounted(() => {
 
 .date-range {
   font-size: 12px;
-  color: #606266;
+  color: #6b7280;
 }
 
 .duration-badge {
@@ -716,6 +747,6 @@ onMounted(() => {
   justify-content: flex-end;
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid #e5e7eb;
 }
 </style>

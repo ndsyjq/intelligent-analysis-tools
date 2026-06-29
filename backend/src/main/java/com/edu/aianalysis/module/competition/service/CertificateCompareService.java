@@ -60,13 +60,28 @@ public class CertificateCompareService {
         if (isBlank(extracted.getAwardYear())) {
             return item("year", "年度", form, cert, "unrecognized");
         }
-        if (normalize(form).equals(normalize(cert))) {
+        // 标准化：剥离"年度"/"学年"等后缀再比对
+        String normForm = normalize(form).replaceAll("[年度学期限]+$", "");
+        String normCert = normalize(cert).replaceAll("[年度学期限]+$", "");
+        if (normForm.equals(normCert)) {
+            return item("year", "年度", form, cert, "match");
+        }
+        // 提取纯数字年份再比对
+        String yearForm = extractYearDigits(normForm);
+        String yearCert = extractYearDigits(normCert);
+        if (!yearForm.isEmpty() && yearForm.equals(yearCert)) {
             return item("year", "年度", form, cert, "match");
         }
         if (containsYearHint(extracted, award.getYear())) {
             return item("year", "年度", form, cert, "match");
         }
         return item("year", "年度", form, cert, "mismatch");
+    }
+
+    /** 从字符串中提取首个4位年份数字 */
+    private String extractYearDigits(String s) {
+        Matcher m = YEAR_PATTERN.matcher(s);
+        return m.find() ? m.group(1) : "";
     }
 
     private VerifyResponse.CompareItem compareCompetitionName(CompetitionAward award, CertificateExtractResult extracted) {
@@ -305,13 +320,52 @@ public class CertificateCompareService {
         return dp[a.length()][b.length()];
     }
 
+    /**
+     * 将中文日期转为数字格式，如 "2024年十月" → "2024年10月"
+     */
+    private String convertChineseDate(String text) {
+        if (text == null) return null;
+        // 月：十二→12，十一→11，十→10，一~九→1~9（长词优先，避免"十二月"被"二月"误替）
+        text = text.replace("十二月", "12月")
+                   .replace("十一月", "11月")
+                   .replace("十月", "10月")
+                   .replace("九月", "9月")
+                   .replace("八月", "8月")
+                   .replace("七月", "7月")
+                   .replace("六月", "6月")
+                   .replace("五月", "5月")
+                   .replace("四月", "4月")
+                   .replace("三月", "3月")
+                   .replace("二月", "2月")
+                   .replace("一月", "1月");
+        // 日：长词优先 — 三十 → 二十 → 十 → 一~九（避免"二十一日"被"一日"或"十一日"误替）
+        text = text.replace("三十一日", "31日").replace("三十日", "30日")
+                   .replace("二十九日", "29日").replace("二十八日", "28日")
+                   .replace("二十七日", "27日").replace("二十六日", "26日")
+                   .replace("二十五日", "25日").replace("二十四日", "24日")
+                   .replace("二十三日", "23日").replace("二十二日", "22日")
+                   .replace("二十一日", "21日").replace("二十日", "20日")
+                   .replace("十九日", "19日").replace("十八日", "18日")
+                   .replace("十七日", "17日").replace("十六日", "16日")
+                   .replace("十五日", "15日").replace("十四日", "14日")
+                   .replace("十三日", "13日").replace("十二日", "12日")
+                   .replace("十一日", "11日").replace("十日", "10日")
+                   .replace("九日", "9日").replace("八日", "8日")
+                   .replace("七日", "7日").replace("六日", "6日")
+                   .replace("五日", "5日").replace("四日", "4日")
+                   .replace("三日", "3日").replace("二日", "2日")
+                   .replace("一日", "1日");
+        return text;
+    }
+
     private LocalDate parseDate(String value) {
         if (isBlank(value)) {
             return null;
         }
-        String text = value.trim()
-                .replace("年", "-")
-                .replace("月", "")
+        // 先转换中文数字日期，再替换分隔符
+        String text = convertChineseDate(value.trim());
+        text = text.replace("年", "-")
+                .replace("月", "-")
                 .replace("日", "")
                 .replace('/', '-')
                 .replace('.', '-')

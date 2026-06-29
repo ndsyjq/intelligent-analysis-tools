@@ -11,23 +11,19 @@
         </div>
       </div>
       <div class="header-right">
-        <el-tooltip content="搜索">
-          <el-button circle text class="header-icon-btn">
-            <el-icon><Search /></el-icon>
-          </el-button>
-        </el-tooltip>
         <el-tooltip content="刷新">
           <el-button circle text class="header-icon-btn" @click="reloadPage">
             <el-icon><Refresh /></el-icon>
           </el-button>
         </el-tooltip>
+        <span class="role-label">当前角色：</span>
         <el-select v-model="currentRole" size="small" class="role-select">
           <el-option label="指导教师" value="teacher" />
           <el-option label="教务审核员" value="auditor" />
         </el-select>
         <div class="user-info">
-          <el-avatar :size="28" class="user-avatar">沈</el-avatar>
-          <span>沈牧溪 [shenmuxi]</span>
+          <el-avatar :size="28" class="user-avatar">管</el-avatar>
+          <span>管理员</span>
         </div>
       </div>
     </header>
@@ -49,14 +45,18 @@
             <el-menu-item index="/competition/award-query">获奖信息查询</el-menu-item>
             <el-menu-item index="/competition/verify-audit">证书智能审核</el-menu-item>
           </el-sub-menu>
-          <el-menu-item index="/competition/award-entry" disabled>
-            <el-icon><Folder /></el-icon>
-            <span>文件管理</span>
-          </el-menu-item>
-          <el-menu-item index="/competition/award-entry" disabled>
-            <el-icon><DataAnalysis /></el-icon>
-            <span>统计报表</span>
-          </el-menu-item>
+          <el-tooltip content="功能开发中，敬请期待" placement="right">
+            <el-menu-item index="/competition/award-entry" disabled>
+              <el-icon><Folder /></el-icon>
+              <span>文件管理（即将上线）</span>
+            </el-menu-item>
+          </el-tooltip>
+          <el-tooltip content="功能开发中，敬请期待" placement="right">
+            <el-menu-item index="/competition/award-entry" disabled>
+              <el-icon><DataAnalysis /></el-icon>
+              <span>统计报表（即将上线）</span>
+            </el-menu-item>
+          </el-tooltip>
         </el-menu>
       </aside>
 
@@ -82,7 +82,12 @@
 
         <div class="page-container">
           <router-view v-slot="{ Component }">
-            <transition name="fade" mode="out-in">
+            <transition
+              name="animate__animated animate__fadeIn"
+              mode="out-in"
+              enter-active-class="animate__animated animate__fadeInUp animate__faster"
+              leave-active-class="animate__animated animate__fadeOutDown animate__faster"
+            >
               <component :is="Component" />
             </transition>
           </router-view>
@@ -103,7 +108,7 @@ const currentRole = ref('teacher')
 const activeMenu = computed(() => route.path)
 
 const openTabs = ref([
-  { path: '/competition/award-entry', title: '录入获奖信息', closable: false },
+  { path: '/competition/award-entry', title: '录入获奖信息', closable: true },
   { path: '/competition/award-query', title: '获奖信息查询', closable: true },
   { path: '/competition/verify-audit', title: '证书智能审核', closable: true }
 ])
@@ -177,6 +182,11 @@ function closeTab(path) {
   color: #fff !important;
 }
 
+.role-label {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .role-select {
   width: 120px;
 }
@@ -189,7 +199,7 @@ function closeTab(path) {
 }
 
 .user-avatar {
-  background: #8b7bb8;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
   font-size: 12px;
 }
 
@@ -222,9 +232,9 @@ function closeTab(path) {
 .tabs-bar {
   display: flex;
   align-items: flex-end;
-  gap: 2px;
+  gap: 4px;
   padding: 8px 12px 0;
-  background: #e8ebf0;
+  background: #e5e7eb;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
@@ -233,15 +243,21 @@ function closeTab(path) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 14px;
-  background: #dfe3ea;
-  border: 1px solid #cfd5df;
+  padding: 8px 16px;
+  background: #e9ecf1;
+  border: 1px solid #d1d5db;
   border-bottom: none;
-  border-radius: 4px 4px 0 0;
+  border-radius: 8px 8px 0 0;
   font-size: 13px;
-  color: #666;
+  color: #6b7280;
   cursor: pointer;
   white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.tab-item:hover {
+  background: #f3f4f6;
+  color: var(--primary);
 }
 
 .tab-item.active {

@@ -1,5 +1,5 @@
 <template>
-  <div class="award-entry page-card">
+  <div class="award-entry page-card animate__animated animate__fadeInUp">
     <h2 class="page-title">学生获奖信息录入</h2>
 
     <div class="toolbar">
@@ -52,7 +52,7 @@
       <el-table-column prop="workName" label="参赛作品名称" min-width="150" show-overflow-tooltip />
       <el-table-column label="状态" width="100" align="center">
         <template #default="{ row }">
-          <span :class="statusClass(row.status)">{{ statusLabel(row.status) }}</span>
+          <span :class="statusClass(row)">{{ resolveStatusLabel(row).label }}</span>
         </template>
       </el-table-column>
       <el-table-column prop="competitionLeader" label="竞赛负责人" width="100" align="center" />
@@ -131,7 +131,7 @@ import BatchRecognizeDialog from '@/components/competition/BatchRecognizeDialog.
 import CertificateBatchUploadDialog from '@/components/competition/CertificateBatchUploadDialog.vue'
 import MaterialSubmitDialog from '@/components/competition/MaterialSubmitDialog.vue'
 import { fetchAwardDetail, fetchAwards, saveMaterial } from '@/api/competition'
-import { statusMap, yearOptions } from '@/mock/competition'
+import { isMissingCertificate, resolveStatusLabel, statusMap, yearOptions } from '@/mock/competition'
 
 const records = ref([])
 const loading = ref(false)
@@ -191,8 +191,10 @@ function statusLabel(status) {
   return statusMap[status]?.label ?? status
 }
 
-function statusClass(status) {
+function statusClass(row) {
+  const status = row.status
   if (status === 'passed') return 'status-pass'
+  if (status === 'pending' && isMissingCertificate(row)) return 'status-fail'
   if (status === 'pending') return 'status-pending'
   if (status === 'diff') return 'status-fail'
   return ''

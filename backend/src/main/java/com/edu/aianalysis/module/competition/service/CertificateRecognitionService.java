@@ -190,15 +190,15 @@ public class CertificateRecognitionService {
      */
     private CertificateExtractResult mapToExtractResult(CertificateInfoDto info, OcrResult ocrResult) {
         return CertificateExtractResult.builder()
-                .participantName(info.getStudentName())
+                .participantName(truncate(info.getStudentName(), 64))
                 .studentId(null) // FastAPI OCR 不提取学号
-                .competitionName(info.getCompetitionName())
-                .competitionLevel(info.getCompetitionLevel())
-                .workName(info.getAwardWork())
-                .awardLevel(info.getAwardLevel())
-                .awardYear(info.getCompetitionYear())
-                .awardDate(info.getAwardDate())
-                .supervisor(info.getTeachersAsString())
+                .competitionName(truncate(info.getCompetitionName(), 200))
+                .competitionLevel(truncate(info.getCompetitionLevel(), 32))
+                .workName(truncate(info.getAwardWork(), 200))
+                .awardLevel(truncate(info.getAwardLevel(), 32))
+                .awardYear(truncate(info.getCompetitionYear(), 50))
+                .awardDate(truncate(info.getAwardDate(), 32))
+                .supervisor(truncate(info.getTeachersAsString(), 64))
                 .teamName(info.getTeamName())
                 .competitionGroup(info.getCompetitionGroup())
                 .rawText(ocrResult.getFullText())
@@ -281,15 +281,15 @@ public class CertificateRecognitionService {
                 entity = new CertificateExtraction();
                 entity.setAwardId(awardId);
             }
-            entity.setParticipantName(extracted.getParticipantName());
-            entity.setStudentId(extracted.getStudentId());
-            entity.setCompetitionName(extracted.getCompetitionName());
-            entity.setCompetitionLevel(extracted.getCompetitionLevel());
-            entity.setWorkName(extracted.getWorkName());
-            entity.setAwardLevel(extracted.getAwardLevel());
-            entity.setAwardYear(extracted.getAwardYear());
-            entity.setAwardDate(extracted.getAwardDate());
-            entity.setSupervisor(extracted.getSupervisor());
+            entity.setParticipantName(truncate(extracted.getParticipantName(), 64));
+            entity.setStudentId(truncate(extracted.getStudentId(), 32));
+            entity.setCompetitionName(truncate(extracted.getCompetitionName(), 200));
+            entity.setCompetitionLevel(truncate(extracted.getCompetitionLevel(), 32));
+            entity.setWorkName(truncate(extracted.getWorkName(), 200));
+            entity.setAwardLevel(truncate(extracted.getAwardLevel(), 32));
+            entity.setAwardYear(truncate(extracted.getAwardYear(), 50));
+            entity.setAwardDate(truncate(extracted.getAwardDate(), 32));
+            entity.setSupervisor(truncate(extracted.getSupervisor(), 64));
             entity.setOcrFullText(ocrResult.getFullText());
             entity.setOcrConfidence(BigDecimal.valueOf(Math.max(ocrResult.getConfidence(), extracted.getConfidence())));
             entity.setOcrProvider(ocrResult.getProvider());
@@ -304,8 +304,18 @@ public class CertificateRecognitionService {
                 extractionMapper.updateById(entity);
             }
         } catch (Exception ex) {
-            throw new BusinessException("保存识别结果失败: " + ex.getMessage());
+            String msg = ex.getMessage();
+            if (msg != null && msg.contains("Data too long")) {
+                msg = "证书识别结果中部分字段过长，已自动截断，请重试";
+            }
+            throw new BusinessException("保存识别结果失败: " + msg);
         }
+    }
+
+    /** 安全截断字符串到指定长度，null 原样返回 */
+    private static String truncate(String value, int maxLen) {
+        if (value == null || value.length() <= maxLen) return value;
+        return value.substring(0, maxLen);
     }
 
     private VerifyResponse.ExtractedInfo toExtractedInfo(CertificateExtractResult extracted, OcrResult ocrResult) {

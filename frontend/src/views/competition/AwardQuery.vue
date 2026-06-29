@@ -30,10 +30,10 @@
       <el-table-column prop="studentName" label="姓名" width="80" align="center" />
       <el-table-column prop="awardLevel" label="奖励级别" width="90" align="center" />
       <el-table-column prop="instructor" label="指导教师" width="100" align="center" />
-      <el-table-column label="状态" width="100" align="center">
+      <el-table-column label="状态" width="120" align="center">
         <template #default="{ row }">
-          <el-tag :type="statusMap[row.status]?.type" size="small">
-            {{ statusMap[row.status]?.label }}
+          <el-tag :type="resolveStatusLabel(row).type" size="small">
+            {{ resolveStatusLabel(row).label }}
           </el-tag>
         </template>
       </el-table-column>
@@ -57,7 +57,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { fetchAwards } from '@/api/competition'
-import { statusMap, yearOptions } from '@/mock/competition'
+import { resolveStatusLabel, yearOptions } from '@/mock/competition'
 
 const records = ref([])
 const loading = ref(false)

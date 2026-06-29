@@ -181,8 +181,22 @@ class OCRPipeline:
             )
 
         try:
-            # Cloud-first or cloud-only path
-            if options and (options.cloud_first or options.cloud_only) and self._cloud_extractor and self._cloud_extractor.available:
+            # Cloud-only: 仅云端视觉模型，不可用时直接报错（不回退到 PaddleOCR）
+            if options.cloud_only:
+                if not self._cloud_extractor or not self._cloud_extractor.available:
+                    return OcrResult(
+                        success=False,
+                        error_message=(
+                            "cloud_only 模式已启用，但云端视觉模型未配置。"
+                            "请设置 CLOUD_OCR_API_KEY 环境变量，"
+                            "或在 Java 端 application.yml 中配置 llm.api-key"
+                        ),
+                        processing_time=round(time.time() - t_start, 2),
+                    )
+                return self._run_cloud_first(file_path, options, t_start)
+
+            # Cloud-first: 云端优先，本地 PaddleOCR 兜底
+            if options.cloud_first and self._cloud_extractor and self._cloud_extractor.available:
                 return self._run_cloud_first(file_path, options, t_start)
 
             # 1. 确定文件类型 → 获取图片列表

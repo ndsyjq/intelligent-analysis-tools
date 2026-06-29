@@ -14,7 +14,7 @@
       <template #title>
         <span v-if="scopedMode">仅识别本次上传关联的 {{ candidateIds.length }} 条记录，不会扫描全库。</span>
         <span v-else>手动批量识别会扫描符合条件的全部记录，数据量大时建议分批或按年度筛选。</span>
-        后端 {{ DEFAULT_THREADS }} 线程并发调用 FastAPI OCR，一次请求批量完成。
+        系统并行调用智能识别服务，一次请求批量完成。
       </template>
     </el-alert>
 
@@ -38,7 +38,7 @@
         <span class="candidate-text scoped-hint">本批上传关联的记录（{{ candidateIds.length }} 条）</span>
       </el-form-item>
       <el-form-item v-else label="识别范围">
-        <el-checkbox v-model="options.skipRecognized" :disabled="running">
+        <el-checkbox v-model="options.skipRecognized" :disabled="running" @change="loadCandidates">
           跳过已有识别结果的记录
         </el-checkbox>
       </el-form-item>
@@ -48,15 +48,6 @@
           <strong>{{ candidateIds.length }}</strong> 条记录待识别
           <span v-if="candidateIds.length && estimatedHint" class="estimate-hint">（{{ estimatedHint }}）</span>
         </span>
-        <el-button
-          v-if="!running"
-          type="primary"
-          link
-          :loading="loadingCandidates"
-          @click="loadCandidates"
-        >
-          刷新
-        </el-button>
       </el-form-item>
     </el-form>
 
@@ -75,7 +66,7 @@
     <div v-if="running || finished" class="progress-section">
       <div class="progress-head">
         <span>{{ progressLabel }}</span>
-        <span v-if="running">后端并发处理中…</span>
+        <span v-if="running">系统处理中…</span>
         <span v-else>{{ progress.current }} / {{ progress.total }}</span>
       </div>
       <el-progress
@@ -92,7 +83,7 @@
         :status="progressStatus"
         :stroke-width="10"
       />
-      <div v-if="running" class="progress-current">后端 {{ DEFAULT_THREADS }} 线程并发调用 FastAPI OCR…</div>
+      <div v-if="running" class="progress-current">正在并行调用智能识别服务…</div>
       <div v-if="running" class="stop-action">
         <el-button type="danger" size="large" :icon="VideoPause" @click="forceStopAndClose">
           终止并关闭
@@ -217,7 +208,7 @@ const showLargeBatchWarning = computed(() =>
 const estimatedHint = computed(() => {
   const count = candidateIds.value.length
   if (!count) return ''
-  return `${count} 条 — 后端 ${DEFAULT_THREADS} 线程并发，约 1~3 分钟`
+  return `${count} 条 — 系统并行处理，预计 1~3 分钟`
 })
 
 const progressPercent = computed(() => {
@@ -317,7 +308,7 @@ async function startBatchRecognize() {
   if (!scopedMode.value && candidateIds.value.length >= RECOGNIZE_CONFIRM_THRESHOLD) {
     try {
       await ElMessageBox.confirm(
-        `即将识别 ${candidateIds.value.length} 条记录，后端 ${DEFAULT_THREADS} 线程并发处理。\n\n确定继续吗？`,
+        `即将识别 ${candidateIds.value.length} 条记录，系统将并行处理。\n\n确定继续吗？`,
         '批量识别规模较大',
         { type: 'warning', confirmButtonText: '继续识别', cancelButtonText: '取消' }
       )
@@ -392,7 +383,7 @@ async function startBatchRecognize() {
       result.cancelled = true
       result.remainingCount = candidateIds.value.length - progress.current
     } else {
-      ElMessage.error('批量识别请求失败: ' + (err.message || '未知错误'))
+      ElMessage.error('批量识别未完成：' + (err.message || '未知错误'))
       result.failCount = candidateIds.value.length - result.successCount
     }
   } finally {

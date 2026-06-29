@@ -5,26 +5,26 @@
     <div class="summary-row">
       <el-row :gutter="16">
         <el-col :span="6">
-          <div class="stat-card pending">
-            <div class="stat-value">{{ stats.pending }}</div>
+          <div class="stat-card pending animate__animated animate__fadeInUp">
+            <div class="stat-value number-tick">{{ animatedPending }}</div>
             <div class="stat-label">待审核</div>
           </div>
         </el-col>
         <el-col :span="6">
-          <div class="stat-card diff">
-            <div class="stat-value">{{ stats.diff }}</div>
+          <div class="stat-card diff animate__animated animate__fadeInUp anim-delay-100">
+            <div class="stat-value number-tick">{{ animatedDiff }}</div>
             <div class="stat-label">信息不一致</div>
           </div>
         </el-col>
         <el-col :span="6">
-          <div class="stat-card passed">
-            <div class="stat-value">{{ stats.passed }}</div>
+          <div class="stat-card passed animate__animated animate__fadeInUp anim-delay-200">
+            <div class="stat-value number-tick">{{ animatedPassed }}</div>
             <div class="stat-label">审核通过</div>
           </div>
         </el-col>
         <el-col :span="6">
-          <div class="stat-card total">
-            <div class="stat-value">{{ stats.total }}</div>
+          <div class="stat-card total animate__animated animate__fadeInUp anim-delay-300">
+            <div class="stat-value number-tick">{{ animatedTotal }}</div>
             <div class="stat-label">总计</div>
           </div>
         </el-col>
@@ -62,9 +62,63 @@
       <el-table-column prop="competitionName" label="竞赛名称" min-width="200" show-overflow-tooltip />
       <el-table-column prop="awardLevel" label="填报等级" width="90" align="center" />
       <el-table-column prop="certificateFileName" label="证明材料" min-width="160" show-overflow-tooltip />
-      <el-table-column label="审核状态" width="110" align="center">
+      <el-table-column label="审核状态" width="120" align="center">
         <template #default="{ row }">
-          <el-tag :type="statusMap[row.status]?.type">{{ statusMap[row.status]?.label }}</el-tag>
+          <el-tag :type="resolveStatusLabel(row).type">{{ resolveStatusLabel(row).label }}</el-tag>
+        </template>
+      </el-table-column>
+      <el-table-column label="不一致项" width="120" align="center">
+        <template #default="{ row }">
+          <template v-if="row.status === 'pending' && isMissingCertificate(row)">
+            <span class="table-issue-no-material">—</span>
+          </template>
+          <template v-else-if="row.status === 'diff' || row.status === 'pending'">
+            <div class="table-issue-tags">
+              <template v-if="getRowIssueLabels(row.id).mismatches.length">
+                <el-tag
+                  v-for="label in getRowIssueLabels(row.id).mismatches"
+                  :key="'m-'+label"
+                  size="small"
+                  type="danger"
+                  effect="plain"
+                  class="table-issue-chip"
+                >
+                  {{ label }}
+                </el-tag>
+              </template>
+              <span v-else-if="getRowIssueLabels(row.id).unrecognized.length || getRowIssueLabels(row.id).mismatches.length === 0 && row.status === 'diff'"
+                class="table-issue-loading">无</span>
+              <span v-else class="table-issue-none">—</span>
+            </div>
+          </template>
+          <span v-else class="table-issue-none">—</span>
+        </template>
+      </el-table-column>
+      <el-table-column label="缺失项" width="120" align="center">
+        <template #default="{ row }">
+          <template v-if="row.status === 'pending' && isMissingCertificate(row)">
+            <span class="table-issue-no-material">佐证材料</span>
+          </template>
+          <template v-else-if="row.status === 'diff' || row.status === 'pending'">
+            <div class="table-issue-tags">
+              <template v-if="getRowIssueLabels(row.id).unrecognized.length">
+                <el-tag
+                  v-for="label in getRowIssueLabels(row.id).unrecognized"
+                  :key="'u-'+label"
+                  size="small"
+                  type="warning"
+                  effect="plain"
+                  class="table-issue-chip"
+                >
+                  {{ label }}
+                </el-tag>
+              </template>
+              <span v-else-if="getRowIssueLabels(row.id).mismatches.length || getRowIssueLabels(row.id).unrecognized.length === 0 && row.status === 'diff'"
+                class="table-issue-loading">无</span>
+              <span v-else class="table-issue-none">—</span>
+            </div>
+          </template>
+          <span v-else class="table-issue-none">—</span>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="220" align="center" fixed="right">
@@ -97,7 +151,7 @@
       destroy-on-close
     >
       <template v-if="currentRow">
-        <div class="review-hero">
+        <div class="review-hero animate__animated animate__fadeInRight">
           <div class="review-hero-gradient">
             <div class="review-hero-top">
               <div class="review-hero-brand">
@@ -107,7 +161,7 @@
               <div class="review-hero-actions">
                 <span class="hero-status" :class="statusToneClass">
                   <span class="hero-status-dot" />
-                  {{ statusMap[currentRow.status]?.label }}
+                  {{ resolveStatusLabel(currentRow).label }}
                 </span>
                 <button type="button" class="review-close" aria-label="关闭" @click="drawerVisible = false">
                   <el-icon><Close /></el-icon>
@@ -156,6 +210,44 @@
         </div>
 
         <div class="drawer-body">
+          <!-- 审核问题摘要 -->
+          <div v-if="currentCompare && auditIssues.hasIssues" class="audit-issue-summary animate__animated animate__fadeInUp">
+            <div class="issue-section" v-if="auditIssues.mismatches.length">
+              <div class="issue-head">
+                <el-icon class="issue-icon icon-mismatch"><WarningFilled /></el-icon>
+                <span class="issue-title">信息不一致（{{ auditIssues.mismatches.length }} 项）</span>
+                <span class="issue-hint">证书内容与教师填报存在差异</span>
+              </div>
+              <div class="issue-tags">
+                <span
+                  v-for="item in auditIssues.mismatches"
+                  :key="item.key"
+                  class="issue-tag tag-mismatch"
+                >
+                  {{ item.label }}
+                  <span class="tag-detail">填报"{{ item.form }}" ≠ 证书"{{ item.cert }}"</span>
+                </span>
+              </div>
+            </div>
+            <div class="issue-section" v-if="auditIssues.unrecognized.length">
+              <div class="issue-head">
+                <el-icon class="issue-icon icon-unrecognized"><CircleCloseFilled /></el-icon>
+                <span class="issue-title">证书无法识别（{{ auditIssues.unrecognized.length }} 项）</span>
+                <span class="issue-hint">证书中未能提取到这些信息</span>
+              </div>
+              <div class="issue-tags">
+                <span
+                  v-for="item in auditIssues.unrecognized"
+                  :key="item.key"
+                  class="issue-tag tag-unrecognized"
+                >
+                  {{ item.label }}
+                  <span class="tag-detail">证书未识别到"{{ item.label }}"</span>
+                </span>
+              </div>
+            </div>
+          </div>
+
           <CertificateVerifyPanel
             v-if="currentCompare"
             embedded
@@ -187,16 +279,25 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Close, Document, MagicStick, Search } from '@element-plus/icons-vue'
+import axios from 'axios'
+import { Close, Document, MagicStick, Search, WarningFilled, CircleCloseFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import BatchRecognizeDialog from '@/components/competition/BatchRecognizeDialog.vue'
 import CertificatePreviewDialog from '@/components/competition/CertificatePreviewDialog.vue'
 import CertificateVerifyPanel from '@/components/competition/CertificateVerifyPanel.vue'
 import { auditAward, fetchAwardStats, fetchAwards, fetchVerifyResult } from '@/api/competition'
-import { statusMap, yearOptions } from '@/mock/competition'
+import { isMissingCertificate, resolveStatusLabel, statusMap, yearOptions } from '@/mock/competition'
+import { useAnimatedNumber } from '@/composables/useAnimatedNumber'
 
 const records = ref([])
 const stats = ref({ pending: 0, diff: 0, passed: 0, total: 0 })
+
+// 统计数字滚动动画
+const animatedPending = useAnimatedNumber(computed(() => stats.value.pending), { duration: 800, delay: 0 })
+const animatedDiff = useAnimatedNumber(computed(() => stats.value.diff), { duration: 800, delay: 100 })
+const animatedPassed = useAnimatedNumber(computed(() => stats.value.passed), { duration: 800, delay: 200 })
+const animatedTotal = useAnimatedNumber(computed(() => stats.value.total), { duration: 800, delay: 300 })
+
 const loading = ref(false)
 const auditList = ref([])
 const pagination = reactive({
@@ -216,6 +317,57 @@ const batchRecognizeVisible = ref(false)
 const currentRow = ref(null)
 const currentCompare = ref(null)
 
+// 缓存每行的审核问题摘要（awardId → { mismatches: [], unrecognized: [] }）
+const rowIssues = ref({})
+
+/**
+ * 从 compareItems 提取异常字段标签
+ */
+function extractIssueLabels(items) {
+  if (!items?.length) return { mismatches: [], unrecognized: [] }
+  const mismatches = []
+  const unrecognized = []
+  for (const i of items) {
+    const s = i.status || (i.matched === false ? 'mismatch' : i.matched === true ? 'match' : 'unrecognized')
+    if (s === 'mismatch') mismatches.push(i.label)
+    else if (s === 'unrecognized') unrecognized.push(i.label)
+  }
+  return { mismatches, unrecognized }
+}
+
+/**
+ * 获取指定行的异常字段标签（从缓存中读取）
+ */
+function getRowIssueLabels(awardId) {
+  return rowIssues.value[awardId] || { mismatches: [], unrecognized: [] }
+}
+
+/**
+ * 批量加载所有可见行的比对结果，提取异常字段摘要
+ * 仅对有证书文件且非"通过"状态的行请求
+ * 使用原始 axios 绕过拦截器，避免无识别结果时弹错误 toast
+ */
+async function loadRowIssues() {
+  const rows = (auditList.value || []).filter(
+    (r) => !isMissingCertificate(r) && r.status !== 'passed'
+  )
+  if (!rows.length) return
+  const map = { ...rowIssues.value }
+  const results = await Promise.allSettled(
+    rows.map(async (r) => {
+      try {
+        const res = await axios.get(`/api/competition/awards/${r.id}/verify`)
+        if (res.data?.code === 200 && res.data?.data) {
+          map[r.id] = extractIssueLabels(res.data.data.compareItems || [])
+        }
+      } catch {
+        // 静默忽略：无识别结果或网络错误
+      }
+    })
+  )
+  rowIssues.value = map
+}
+
 const headerStyle = {
   background: '#f5f7fa',
   color: '#606266',
@@ -228,6 +380,20 @@ const statusToneClass = computed(() => {
   if (status === 'diff') return 'hero-status--diff'
   if (status === 'pending') return 'hero-status--pending'
   return 'hero-status--default'
+})
+
+// 审核问题摘要：提取比对结果中的不一致项和无法识别项
+const auditIssues = computed(() => {
+  const items = currentCompare.value?.compareItems || []
+  const mismatches = items.filter((i) => {
+    const s = i.status || (i.matched === false ? 'mismatch' : i.matched === true ? 'match' : 'unrecognized')
+    return s === 'mismatch'
+  })
+  const unrecognized = items.filter((i) => {
+    const s = i.status || (i.matched === false ? 'mismatch' : i.matched === true ? 'match' : 'unrecognized')
+    return s === 'unrecognized'
+  })
+  return { mismatches, unrecognized, hasIssues: mismatches.length > 0 || unrecognized.length > 0 }
 })
 
 async function loadData() {
@@ -248,6 +414,8 @@ async function loadData() {
     pagination.pageNum = list.pageNum || pagination.pageNum
     pagination.pageSize = list.pageSize || pagination.pageSize
     stats.value = stat
+    // 加载比对异常摘要（阻塞 loading，确保切换页时数据已就绪）
+    await loadRowIssues()
   } finally {
     loading.value = false
   }
@@ -348,7 +516,7 @@ onMounted(loadData)
 }
 
 .review-drawer :deep(.el-drawer) {
-  background: #f4f6fb;
+  background: #f8fafc;
 }
 
 .review-drawer :deep(.el-drawer__body) {
@@ -356,7 +524,7 @@ onMounted(loadData)
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #f4f6fb;
+  background: #f8fafc;
 }
 
 .review-hero {
@@ -369,7 +537,7 @@ onMounted(loadData)
   padding: 22px 24px 36px;
   background:
     radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.14) 0%, transparent 42%),
-    linear-gradient(135deg, #4a3d72 0%, #5b4b8a 48%, #7c6bae 100%);
+    linear-gradient(135deg, #3949ab 0%, var(--primary) 48%, var(--primary-light) 100%);
 }
 
 .review-hero-top {
@@ -497,7 +665,7 @@ onMounted(loadData)
   border: 1px solid rgba(255, 255, 255, 0.8);
   border-radius: 18px;
   box-shadow:
-    0 18px 40px rgba(79, 63, 120, 0.12),
+    0 18px 40px rgba(79, 107, 237, 0.1),
     0 2px 8px rgba(15, 23, 42, 0.04);
   backdrop-filter: blur(12px);
 }
@@ -520,7 +688,7 @@ onMounted(loadData)
   position: absolute;
   inset: -4px;
   border-radius: 50%;
-  background: linear-gradient(135deg, rgba(91, 75, 138, 0.35), rgba(124, 107, 174, 0.15));
+  background: linear-gradient(135deg, rgba(79, 107, 237, 0.3), rgba(107, 138, 247, 0.12));
   z-index: 0;
 }
 
@@ -530,14 +698,14 @@ onMounted(loadData)
   width: 48px;
   height: 48px;
   border-radius: 50%;
-  background: linear-gradient(145deg, #5b4b8a 0%, #8b7cb8 100%);
+  background: linear-gradient(145deg, var(--primary) 0%, var(--primary-light) 100%);
   color: #fff;
   font-size: 18px;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 8px 18px rgba(91, 75, 138, 0.28);
+  box-shadow: 0 8px 18px rgba(79, 107, 237, 0.25);
 }
 
 .profile-copy {
@@ -584,9 +752,9 @@ onMounted(loadData)
   flex-shrink: 0;
   padding: 2px 10px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #f8f7fc 0%, #f1effa 100%);
-  border: 1px solid #ddd6fe;
-  color: #5b4b8a;
+  background: var(--primary-soft);
+  border: 1px solid rgba(79, 107, 237, 0.18);
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
 }
@@ -607,17 +775,17 @@ onMounted(loadData)
   flex-shrink: 0;
   max-width: 190px;
   padding: 10px 12px;
-  border: 1px solid #ece8f5;
+  border: 1px solid #e8ecf5;
   border-radius: 14px;
-  background: linear-gradient(180deg, #ffffff 0%, #faf9fd 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafe 100%);
   cursor: pointer;
   transition: all 0.22s ease;
   text-align: left;
 }
 
 .profile-cert-card:hover {
-  border-color: #c4b5fd;
-  box-shadow: 0 10px 24px rgba(91, 75, 138, 0.12);
+  border-color: var(--primary-light);
+  box-shadow: 0 10px 24px rgba(79, 107, 237, 0.1);
   transform: translateY(-1px);
 }
 
@@ -625,7 +793,7 @@ onMounted(loadData)
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #5b4b8a 0%, #7c6bae 100%);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
   color: #fff;
   display: flex;
   align-items: center;
@@ -663,7 +831,7 @@ onMounted(loadData)
   flex-shrink: 0;
   font-size: 12px;
   font-weight: 700;
-  color: #5b4b8a;
+  color: var(--primary);
 }
 
 .profile-cert-empty {
@@ -676,10 +844,117 @@ onMounted(loadData)
   font-size: 12px;
 }
 
+/* ===== 审核问题摘要卡片 ===== */
+.audit-issue-summary {
+  margin-bottom: 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: #fff;
+  border: 1px solid #fee2e2;
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.06);
+}
+
+.issue-section + .issue-section {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #fef2f2;
+}
+
+.issue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.issue-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.issue-icon.icon-mismatch {
+  color: #ef4444;
+}
+
+.issue-icon.icon-unrecognized {
+  color: #f59e0b;
+}
+
+.issue-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.issue-hint {
+  font-size: 12px;
+  color: #9ca3af;
+  margin-left: auto;
+}
+
+.issue-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.issue-tag {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.tag-mismatch {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+}
+
+.tag-unrecognized {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #d97706;
+}
+
+.tag-detail {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
 .drawer-body {
   flex: 1;
   overflow-y: auto;
   padding: 18px 20px 20px;
+}
+
+/* ===== 表格内异常信息标签 ===== */
+.table-issue-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.table-issue-chip {
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  padding: 1px 6px !important;
+  border-radius: 4px !important;
+}
+
+.table-issue-loading {
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.table-issue-none {
+  color: #d1d5db;
 }
 
 .drawer-footer {
@@ -710,11 +985,11 @@ onMounted(loadData)
 .footer-btn-pass {
   min-width: 108px;
   border: none;
-  background: linear-gradient(135deg, #5b4b8a 0%, #7c6bae 100%);
-  box-shadow: 0 8px 20px rgba(91, 75, 138, 0.24);
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+  box-shadow: 0 8px 20px rgba(79, 107, 237, 0.24);
 }
 
 .footer-btn-pass:hover {
-  background: linear-gradient(135deg, #4a3d72 0%, #6b5b95 100%);
+  background: linear-gradient(135deg, #3949ab 0%, var(--primary) 100%);
 }
 </style>

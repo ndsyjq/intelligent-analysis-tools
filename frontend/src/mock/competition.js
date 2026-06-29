@@ -12,7 +12,31 @@ export const statusMap = {
   passed: { label: '审核通过', type: 'success' },
   pending: { label: '待审核', type: 'warning' },
   diff: { label: '信息不一致', type: 'danger' },
-  recognizing: { label: '识别中', type: 'info' }
+  recognizing: { label: '识别中', type: 'info' },
+  noMaterial: { label: '缺少佐证材料', type: 'info' }
+}
+
+/** 判断记录是否缺少佐证材料（优先使用后端返回的 certificateAvailable 字段） */
+export function isMissingCertificate(row) {
+  // 后端明确标记文件未上传
+  if (row?.certificateAvailable === false) return true
+  // 后端标记文件已存在
+  if (row?.certificateAvailable === true) return false
+  // 降级：检查证书记录文件名是否为空（兼容旧接口或 mock 数据）
+  const v = row?.certificateFileName
+  return v == null || String(v).trim() === ''
+}
+
+/**
+ * 根据行数据解析展示用的审核状态
+ * — pending + 无证书文件 → 缺少佐证材料
+ * — pending + 有证书文件 → 待审核
+ */
+export function resolveStatusLabel(row) {
+  if (row.status === 'pending' && isMissingCertificate(row)) {
+    return statusMap.noMaterial
+  }
+  return statusMap[row.status] || { label: row.status, type: '' }
 }
 
 export const mockAwardRecords = [
@@ -21,15 +45,15 @@ export const mockAwardRecords = [
     year: '2026',
     competitionName: '蓝桥杯全国软件和信息技术专业人才大赛',
     competitionLevel: '省级',
-    studentId: '24001050127',
-    studentName: '刘若曦',
-    className: '软件24009',
+    studentId: '20240001001',
+    studentName: '张三',
+    className: '软件24001',
     department: '软件学院',
     educationLevel: '本科',
     workName: 'Java软件开发大学B组',
     status: 'passed',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -39,22 +63,22 @@ export const mockAwardRecords = [
     rewardLevel: '一等奖',
     innovationPractice: '2',
     remark: '',
-    certificateFileName: '省赛（软件赛）辽宁赛区获奖证书.pdf'
+    certificateFileName: 'demo-certificate.pdf'
   },
   {
     id: 2,
     year: '2026',
     competitionName: '全国大学生机器人与算法竞赛',
     competitionLevel: '国家级',
-    studentId: '24001050128',
-    studentName: '郭岩松',
-    className: '软件24009',
+    studentId: '20240001002',
+    studentName: '李四',
+    className: '软件24001',
     department: '软件学院',
     educationLevel: '本科',
     workName: '个人赛',
     status: 'pending',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -71,15 +95,15 @@ export const mockAwardRecords = [
     year: '2026',
     competitionName: '全国大学生机器人与算法竞赛',
     competitionLevel: '国家级',
-    studentId: '24001050129',
-    studentName: '齐宇翔',
-    className: '计算机23004',
-    department: '人工智能学院',
+    studentId: '20240001003',
+    studentName: '王五',
+    className: '计算机23001',
+    department: '计算机学院',
     educationLevel: '本科',
     workName: '个人赛',
     status: 'diff',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -89,22 +113,22 @@ export const mockAwardRecords = [
     rewardLevel: '三等奖',
     innovationPractice: '2',
     remark: '',
-    certificateFileName: '机器人竞赛证书.jpg'
+    certificateFileName: 'demo-certificate.jpg'
   },
   {
     id: 4,
     year: '2026',
     competitionName: '全国大学生机器人与算法竞赛',
     competitionLevel: '国家级',
-    studentId: '24001050130',
-    studentName: '王梓涵',
-    className: '计算机23004',
-    department: '人工智能学院',
+    studentId: '20240001004',
+    studentName: '赵六',
+    className: '计算机23001',
+    department: '计算机学院',
     educationLevel: '本科',
     workName: '个人赛',
     status: 'passed',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -121,15 +145,15 @@ export const mockAwardRecords = [
     year: '2026',
     competitionName: '全国大学生机器人与算法竞赛',
     competitionLevel: '国家级',
-    studentId: '24001050131',
-    studentName: '李思远',
-    className: '计算机23004',
-    department: '人工智能学院',
+    studentId: '20240001005',
+    studentName: '孙七',
+    className: '计算机23001',
+    department: '计算机学院',
     educationLevel: '本科',
     workName: '个人赛',
     status: 'passed',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -146,15 +170,15 @@ export const mockAwardRecords = [
     year: '2026',
     competitionName: '全国大学生机器人与算法竞赛',
     competitionLevel: '国家级',
-    studentId: '24001050132',
-    studentName: '赵一鸣',
-    className: '计算机23004',
-    department: '人工智能学院',
+    studentId: '20240001006',
+    studentName: '周八',
+    className: '计算机23001',
+    department: '计算机学院',
     educationLevel: '本科',
     workName: '个人赛',
     status: 'passed',
-    competitionLeader: '刘振宇',
-    instructor: 'shenmuxi',
+    competitionLeader: '李老师',
+    instructor: '王老师',
     isTeam: false,
     teamName: '',
     isMainMember: true,
@@ -184,7 +208,7 @@ export function mockOcrExtract(record, fileName) {
     competitionGroup: deriveCompetitionGroup(record.workName),
     ocrConfidence: 0.94,
     processTimeMs: 4200,
-    ocrProvider: 'PaddleOCR'
+    ocrProvider: '智能识别'
   }
 
   if (record.id === 3) {
@@ -236,7 +260,12 @@ function compareYear(formData, extracted) {
   const form = blankToDash(formData.year)
   const cert = blankToDash(extracted.awardYear)
   if (!extracted.awardYear) return item('year', '年度', form, cert, 'unrecognized')
-  if (normalize(form) === normalize(cert) || String(extracted.competitionName || '').includes(formData.year)) {
+  // 剥离"年度"/"学年"后缀 + 提取纯数字年份比对
+  const normForm = normalize(form).replace(/[年度学期限]+$/g, '')
+  const normCert = normalize(cert).replace(/[年度学期限]+$/g, '')
+  const yearForm = (normForm.match(/(20\d{2})/) || [])[1] || ''
+  const yearCert = (normCert.match(/(20\d{2})/) || [])[1] || ''
+  if (normForm === normCert || (yearForm && yearForm === yearCert) || String(extracted.competitionName || '').includes(formData.year)) {
     return item('year', '年度', form, cert, 'match')
   }
   return item('year', '年度', form, cert, 'mismatch')
@@ -344,8 +373,38 @@ function fuzzyTextMatch(left, right) {
 
 function parseDate(value) {
   if (!value) return null
-  const date = new Date(String(value).replace(/[年月]/g, '-').replace('日', ''))
-  return Number.isNaN(date.getTime()) ? null : date
+  // 中文数字 → 阿拉伯数字
+  let text = String(value)
+    // 月：长词优先
+    .replace(/十二月/g, '12月').replace(/十一月/g, '11月').replace(/十月/g, '10月')
+    .replace(/九月/g, '9月').replace(/八月/g, '8月').replace(/七月/g, '7月')
+    .replace(/六月/g, '6月').replace(/五月/g, '5月').replace(/四月/g, '4月')
+    .replace(/三月/g, '3月').replace(/二月/g, '2月').replace(/一月/g, '1月')
+    // 日：长词优先
+    .replace(/三十一日/g, '31日').replace(/三十日/g, '30日')
+    .replace(/二十九日/g, '29日').replace(/二十八日/g, '28日')
+    .replace(/二十七日/g, '27日').replace(/二十六日/g, '26日')
+    .replace(/二十五日/g, '25日').replace(/二十四日/g, '24日')
+    .replace(/二十三日/g, '23日').replace(/二十二日/g, '22日')
+    .replace(/二十一日/g, '21日').replace(/二十日/g, '20日')
+    .replace(/十九日/g, '19日').replace(/十八日/g, '18日')
+    .replace(/十七日/g, '17日').replace(/十六日/g, '16日')
+    .replace(/十五日/g, '15日').replace(/十四日/g, '14日')
+    .replace(/十三日/g, '13日').replace(/十二日/g, '12日')
+    .replace(/十一日/g, '11日').replace(/十日/g, '10日')
+    .replace(/九日/g, '9日').replace(/八日/g, '8日')
+    .replace(/七日/g, '7日').replace(/六日/g, '6日')
+    .replace(/五日/g, '5日').replace(/四日/g, '4日')
+    .replace(/三日/g, '3日').replace(/二日/g, '2日')
+    .replace(/一日/g, '1日')
+  // 替换分隔符，去除尾部多余的 "-"
+  text = text.replace(/年/g, '-').replace(/月/g, '-').replace(/日/g, '').replace(/-+$/, '')
+  const date = new Date(text)
+  if (!Number.isNaN(date.getTime())) return date
+  // 仅年月（如"2025-8"）→ 补充日为1号
+  const m = text.match(/^(\d{4})-(\d{1,2})$/)
+  if (m) return new Date(+m[1], +m[2] - 1, 1)
+  return null
 }
 
 function blankToDash(value) {
